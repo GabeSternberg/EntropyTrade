@@ -1,6 +1,11 @@
 # EntropyTrade
 
 Private, single-user Kalshi research, modeling, backtesting and paper/shadow software.
+
+> **CIS 1990 final project (graders start here):** [docs/cis1990/README.md](docs/cis1990/README.md)
+> has setup, the one command that runs the four-agent research agent
+> (`uv run --locked entropytrade cis1990-demo --prompt "..."`), the one command that runs the
+> evaluation (`uv run --locked entropytrade cis1990-eval run --plan all`), and the saved results.
 V1 has no real-money execution. Daily-high temperature
 markets are the first vertical. The goal is a reproducible scientific workflow that can
 reject weak strategies as reliably as it can find promising ones.

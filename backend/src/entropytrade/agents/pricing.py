@@ -91,6 +91,8 @@ class PricedResearchModel(WrapperModel):
             timestamp=response.timestamp.isoformat(),
             usage=to_jsonable_python(asdict(response.usage)),
             requested_tools=[p.tool_name for p in response.parts if isinstance(p, ToolCallPart)],
+            finish_reason=response.finish_reason,
+            provider_finish_reason=(response.provider_details or {}).get("finish_reason"),
         )
         self.responses.append(receipt)
         if self.refused:

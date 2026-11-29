@@ -28,3 +28,4 @@ data/backups/**
 data/recovery/.encrypted-*/
 .encrypted-*
 *.gpg
+dist/

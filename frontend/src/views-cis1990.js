@@ -254,6 +254,7 @@
         return;
       }
     }
+    if (selected?.request?.prompt) promptInput.value = selected.request.prompt;
     render(selected);
     if (selected && !terminal.has(selected.status)) void watch(selected.id);
     start.addEventListener("click", async () => {

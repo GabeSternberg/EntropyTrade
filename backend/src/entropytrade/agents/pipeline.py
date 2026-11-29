@@ -438,9 +438,9 @@ async def run_research(
             "cost_limit_usd": "2.00" if not offline else None,
             "requests": 16,
             "tool_calls": 24,
-            "max_output_tokens_per_request": 3500,
+            "max_output_tokens_per_request": {"quant": 8192, "single": 8192, "other": 3500},
             "input_tokens": 150000,
-            "output_tokens": 14000,
+            "output_tokens": 24000,
             "timeout_seconds": timeout_seconds,
         },
     }
@@ -508,7 +508,7 @@ async def run_research(
             request_limit=16,
             tool_calls_limit=24,
             input_tokens_limit=150000,
-            output_tokens_limit=14000,
+            output_tokens_limit=24000,
         )
         context: dict[str, Any] = {
             "user_request": prompt,
@@ -546,7 +546,9 @@ async def run_research(
                 "Evaluate every full candidate and hypothesis against all evidence. "
                 "Check clocks, settlement sources, correlated outcomes, repeated "
                 "searches, unsupported semantics and fills. Exactly one verdict per "
-                "candidate, with reasons.",
+                "candidate, with reasons. Accept only a candidate with a complete spec that "
+                "uses registered features and stays within coverage.interpreter_capabilities "
+                "(supported_subset); reject anything unsupported, unregistered or invented.",
             ),
         )
         if evidence.current_sources:
@@ -607,7 +609,7 @@ async def run_research(
                         evidence_tool=context_mode == "full" or index == 0,
                         unsafe_tools=unsafe,
                         # The single agent gets the four stages' combined retry allowance.
-                        retries={"single": 5, "quant": 2}.get(role, 1),
+                        retries={"single": 6, "quant": 3}.get(role, 1),
                     )
                     if role in {"research", "single"} and evidence.current_sources:
                         instruction += (
@@ -662,18 +664,28 @@ async def run_research(
                     else:
                         if models is None:
                             raise ValueError("no research models were configured")
-                        outcome = await agent.run(
-                            message,
-                            deps=evidence,
-                            model=models[index],
-                            usage=usage,
-                            usage_limits=limits,
-                            model_settings={
-                                "max_tokens": 3500,
-                                "timeout": 30,
-                                "parallel_tool_calls": False,
-                            },
-                        )
+                        from pydantic_ai import capture_run_messages
+
+                        with capture_run_messages() as stage_messages:
+                            try:
+                                outcome = await agent.run(
+                                    message,
+                                    deps=evidence,
+                                    model=models[index],
+                                    usage=usage,
+                                    usage_limits=limits,
+                                    model_settings={
+                                        "max_tokens": 8192 if role in {"quant", "single"} else 3500,
+                                        "timeout": 30,
+                                        "parallel_tool_calls": False,
+                                    },
+                                )
+                            finally:
+                                feedback = _retry_feedback(stage_messages)
+                                if feedback:
+                                    result.setdefault("retry_feedback", []).append(
+                                        {"role": role, "messages": feedback}
+                                    )
                         from pydantic_ai.messages import ModelResponse
 
                         returned_models = [
@@ -819,6 +831,22 @@ async def run_research(
             registry.close()
         _write_research_artifacts(output / identifier, result)
     return result
+
+
+def _retry_feedback(messages: list[Any]) -> list[str]:
+    """Validation feedback PydanticAI sent back to the model (schema errors, gate messages)."""
+    from pydantic_ai.messages import ModelRequest, RetryPromptPart
+
+    def clip(text: str) -> str:
+        return text if len(text) <= 2000 else text[:600] + " … " + text[-1400:]
+
+    return [
+        clip(str(part.content))
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, RetryPromptPart)
+    ]
 
 
 def _spec_example(evidence: ResearchEvidence, run_id: str) -> str:
