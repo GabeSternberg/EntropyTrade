@@ -188,7 +188,7 @@ def _course_stage(stage: dict[str, Any]) -> dict[str, Any]:
 def _course_trace(result: dict[str, Any]) -> dict[str, Any]:
     """Browser artifact with outcome-free evidence and per-stage outputs."""
     return {
-        **{key: value for key, value in result.items() if key not in {"stages", "prompt"}},
+        **{key: value for key, value in result.items() if key != "stages"},
         "data_mode": "live_public",
         "stages": [_course_stage(stage) for stage in result["stages"]],
     }
@@ -235,6 +235,7 @@ def _execute_course(jobs: Jobs, repo: Path, job_id: str) -> None:
             progress=progress,
             sources_ready=sources_ready,
             stage_complete=stage_complete,
+            prompt=(jobs.get(job_id) or {}).get("request", {}).get("prompt"),
         )
     )
     status = trace["status"]

@@ -51,6 +51,15 @@ def provider_config(value: object) -> dict[str, str]:
 def validate_request(value: object, *, stored: bool = False) -> dict[str, Any]:
     if stored and value == _COURSE_REQUEST:
         return dict(_COURSE_REQUEST)
+    if (
+        stored
+        and isinstance(value, dict)
+        and set(value) == {*_COURSE_REQUEST, "prompt"}
+        and {k: value[k] for k in _COURSE_REQUEST} == _COURSE_REQUEST
+    ):
+        from entropytrade.agents.course_demo import course_prompt
+
+        return {**_COURSE_REQUEST, "prompt": course_prompt(value["prompt"])}
     base = {"idea", "family", "mode"}
     optional = {"reasoning", "enable_provider", "dataset_id"} | (
         {"research_provider"} if stored else set()
@@ -142,8 +151,11 @@ class Jobs:
         job_id, _ = self._enqueue(clean)
         return job_id
 
-    def create_course(self) -> tuple[str, bool]:
-        return self._enqueue(dict(_COURSE_REQUEST))
+    def create_course(self, prompt: str | None = None) -> tuple[str, bool]:
+        request: dict[str, Any] = dict(_COURSE_REQUEST)
+        if prompt:
+            request["prompt"] = prompt
+        return self._enqueue(request)
 
     def _enqueue(self, clean: dict[str, Any]) -> tuple[str, bool]:
         job_id, now = str(uuid4()), timestamp()

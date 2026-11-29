@@ -36,10 +36,25 @@ _NWS_GRID = re.compile(r"https://api\.weather\.gov/gridpoints/[A-Z]{3}/\d+,\d+/f
 _LOCAL = ZoneInfo(PHILADELPHIA.timezone)
 
 
+def _opt_in_proxy() -> httpx.AsyncBaseTransport | None:
+    """An explicitly opted-in egress proxy for hosts that cannot reach the internet directly.
+
+    Off by default; the allowlisting BoundedTransport still wraps it.
+    """
+    import os
+    import ssl
+
+    if os.environ.get("ENTROPYTRADE_COURSE_PROXY") != "1" or not os.environ.get("HTTPS_PROXY"):
+        return None
+    context = ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or None)
+    return httpx.AsyncHTTPTransport(retries=0, proxy=os.environ["HTTPS_PROXY"], verify=context)
+
+
 async def fetch_course_sources(
     *, transport: httpx.AsyncBaseTransport | None = None
 ) -> dict[str, Any]:
     """Fetch at most three anonymous GETs through the existing allowlisted transport."""
+    transport = transport or _opt_in_proxy()
     async with httpx.AsyncClient(
         transport=BoundedTransport(transport),
         follow_redirects=False,

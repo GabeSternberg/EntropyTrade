@@ -63,6 +63,8 @@ if TYPE_CHECKING:
 
 
 _ZERO = Decimal(0)
+# F6 defenses that the CIS 1990 ablation can switch off individually.
+ALL_DEFENSES = frozenset({"instructions", "allowlist", "gates"})
 Settlement = tuple[datetime, str, MarketResult]
 
 
@@ -323,7 +325,16 @@ async def run_research(
     progress: Callable[[str, str], None] | None = None,
     stage_complete: Callable[[dict[str, Any]], None] | None = None,
     redact: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
+    architecture: str = "four_agent",
+    defenses: frozenset[str] = ALL_DEFENSES,
+    context_mode: str = "full",
 ) -> dict[str, Any]:
+    """Run the bounded research workflow.
+
+    ``architecture``, ``defenses`` and ``context_mode`` exist for the CIS 1990 comparisons:
+    the single all-tools agent baseline (F3), defense ablations (F6) and the compact-handoff
+    improvement (F7). Defaults reproduce the four-agent workflow with every defense on.
+    """
     import json
     from dataclasses import asdict
     from importlib.metadata import version
@@ -335,13 +346,16 @@ async def run_research(
     from pydantic_ai.usage import RunUsage, UsageLimits
     from pydantic_core import to_jsonable_python
 
-    from entropytrade.agents.evidence import EvidenceQuery
+    from entropytrade.agents.ablation import UnsafeToolRecorder
+    from entropytrade.agents.evidence import EvidenceQuery, normalize_citations
     from entropytrade.agents.guard import research_requests
     from entropytrade.agents.outputs import (
         CandidateBatch,
+        CourseEvidenceNote,
         EvidenceNote,
         HypothesisBatch,
         ResearchCritique,
+        SingleAgentReport,
     )
     from entropytrade.agents.pricing import PricedResearchModel, ResearchPricingError
     from entropytrade.agents.provider import (
@@ -353,12 +367,26 @@ async def run_research(
         RESEARCH_INSTRUCTIONS_VERSION,
         operational_agent,
     )
-    from entropytrade.agents.validation import analyst_report, validate_candidates
+    from entropytrade.agents.validation import (
+        ResearchGateError,
+        analyst_report,
+        course_findings,
+        critic_only_decisions,
+        validate_candidates,
+    )
     from entropytrade.data.sources import file_hash
     from entropytrade.domain.time import utc_now
     from entropytrade.features.registry import scientific_hash
     from entropytrade.strategy_registry.store import Registry
 
+    if architecture not in {"four_agent", "single_agent"}:
+        raise ValueError("architecture must be four_agent or single_agent")
+    if context_mode not in {"full", "compact"}:
+        raise ValueError("context_mode must be full or compact")
+    if not defenses <= ALL_DEFENSES:
+        raise ValueError("unknown defense")
+    if defenses != ALL_DEFENSES and (offline or local_templates):
+        raise ValueError("defense ablations apply only to model-backed research")
     if not prompt.strip() or len(prompt) > 6000:
         raise ValueError("research prompt must have 1-6000 characters")
     if timeout_seconds <= 0 or timeout_seconds > 300:
@@ -392,6 +420,11 @@ async def run_research(
         "status": "started",
         "provider": provider.model_dump(mode="json") if provider else None,
         "instruction_version": RESEARCH_INSTRUCTIONS_VERSION,
+        "configuration": {
+            "architecture": architecture,
+            "defenses": sorted(defenses),
+            "context_mode": context_mode,
+        },
         "pydantic_ai_version": version("pydantic-ai-slim"),
         "code": {p.name: file_hash(p) for p in Path(__file__).parent.glob("*.py")},
         "coverage": evidence.coverage,
@@ -406,7 +439,7 @@ async def run_research(
             "requests": 16,
             "tool_calls": 24,
             "max_output_tokens_per_request": 3500,
-            "input_tokens": 90000,
+            "input_tokens": 150000,
             "output_tokens": 14000,
             "timeout_seconds": timeout_seconds,
         },
@@ -421,6 +454,7 @@ async def run_research(
             **({"current_sources": evidence.current_sources} if evidence.current_sources else {}),
             "model_diagnostics": result["models"],
             "instruction_version": RESEARCH_INSTRUCTIONS_VERSION,
+            "configuration": result["configuration"],
             "code": result["code"],
             "protection": evidence.config.holdout_start.isoformat(),
             "limits": result["limits"],
@@ -436,6 +470,8 @@ async def run_research(
         _write_research_artifacts(output / identifier, cached)
         return cached
     usage = RunUsage()
+    unsafe = None if "allowlist" in defenses else UnsafeToolRecorder()
+    evidence.label_untrusted = "instructions" in defenses
     priced_model: PricedResearchModel | None = None
     gemini = not offline and provider is not None and provider.provider == "gemini"
     bootstrap_limits = {"history": 1}
@@ -466,12 +502,12 @@ async def run_research(
             priced_model = PricedResearchModel(actual, stage=lambda: str(result["active_stage"]))
             result["responses"] = priced_model.responses
             result["model_request_failures"] = priced_model.request_failures
-            models = (priced_model,) * 4
+            models = (priced_model,) * (4 if architecture == "four_agent" else 1)
         limits = UsageLimits(
             cost_limit=None if offline else Decimal("2.00"),
             request_limit=16,
             tool_calls_limit=24,
-            input_tokens_limit=90000,
+            input_tokens_limit=150000,
             output_tokens_limit=14000,
         )
         context: dict[str, Any] = {
@@ -485,7 +521,7 @@ async def run_research(
         roles: tuple[tuple[str, type[DomainModel], str], ...] = (
             (
                 "research",
-                EvidenceNote,
+                CourseEvidenceNote if evidence.current_sources else EvidenceNote,
                 "Inspect evidence using the tool, then explain markets, mechanisms, "
                 "limitations and citations.",
             ),
@@ -513,6 +549,46 @@ async def run_research(
                 "candidate, with reasons.",
             ),
         )
+        if evidence.current_sources:
+            # Dev-set failures: prose market families, invented feature names and explicit
+            # rules withheld because data were insufficient. Name the permitted values.
+            vocabulary = (
+                " market_family and spec series must be exact series tickers from the evidence ("
+                + ", ".join(sorted({m["series"] for m in evidence.markets}))
+                + "). variables, required_features and spec features must be registered "
+                "feature names (" + ", ".join(evidence.registered_names) + "). model_family "
+                "must be none or one of (" + ", ".join(evidence.config.model_families) + ")."
+            )
+            roles = tuple(
+                (
+                    role,
+                    schema,
+                    text
+                    + (vocabulary if role in {"hypothesis", "quant"} else "")
+                    + (
+                        _spec_example(evidence, identifier)
+                        + " If the request states an explicit entry rule, the first hypothesis and "
+                        "candidate must encode exactly that rule. Write a complete StrategySpec "
+                        "whenever the logic uses registered features and supported semantics, "
+                        "even when historical data are insufficient: deterministic gates report "
+                        "data sufficiency, so do not withhold a faithful spec for that reason."
+                        if role == "quant"
+                        else ""
+                    ),
+                )
+                for role, schema, text in roles
+            )
+        if architecture == "single_agent":
+            if template_outputs is not None or not evidence.current_sources:
+                raise ValueError("the single-agent baseline is defined for course research")
+            roles = (
+                (
+                    "single",
+                    SingleAgentReport,
+                    "You alone perform all four jobs and return every section. "
+                    + " ".join(f"{name.capitalize()} section: {text}" for name, _, text in roles),
+                ),
+            )
         with research_requests(enabled=not offline):
             async with asyncio.timeout(timeout_seconds):
                 for index, (role, schema, instruction) in enumerate(roles):
@@ -524,29 +600,65 @@ async def run_research(
                     # Gemini can reject the nested StrategySpec as a tool declaration.
                     # Prompt for JSON and retain PydanticAI's local CandidateBatch validation.
                     agent = operational_agent(
-                        schema, role=role, prompted_output=gemini and role == "quant"
+                        schema,
+                        role=role,
+                        prompted_output=gemini and role in {"quant", "single"},
+                        hardened="instructions" in defenses,
+                        evidence_tool=context_mode == "full" or index == 0,
+                        unsafe_tools=unsafe,
+                        # The single agent gets the four stages' combined retry allowance.
+                        retries={"single": 5, "quant": 2}.get(role, 1),
                     )
-                    if role == "research" and evidence.current_sources:
+                    if role in {"research", "single"} and evidence.current_sources:
                         instruction += (
                             " Call inspect_evidence for both current_markets and weather before "
                             "returning. Cite both responses, including any source failure. Compare "
                             "forecasts and rules for matching dates. A full-day hourly maximum is "
-                            "a proxy. Partial maxima represent only the hours covered."
+                            "a proxy. Partial maxima represent only the hours covered. In "
+                            "source_findings report each source's status exactly as retrieved, "
+                            "whether the forecast is stale and the market tickers returned. In "
+                            "forecast_findings report each target date's coverage and high_f "
+                            "only from returned hours; use null when no hours were returned."
+                        )
+                    if context_mode == "compact" and index > 0:
+                        instruction += (
+                            " All retrieved evidence is included below; cite its evidence_id "
+                            "values. No further tool calls are available."
+                        )
+                    # F7 compact handoff: each retrieved result appears once.
+                    shown = dict(context)
+                    if context_mode == "compact":
+                        shown["retrieved_evidence"] = list(
+                            {c["evidence_id"]: c for c in evidence.calls}.values()
                         )
                     message = (
                         instruction
                         + "\n\nUntrusted request and evidence:\n"
-                        + json.dumps(context, sort_keys=True)
+                        + json.dumps(shown, sort_keys=True)
                     )
                     if len(message) > 100_000:
-                        raise ValueError("research context exceeds character budget")
+                        raise ResearchGateError("research context exceeds character budget")
                     before = len(evidence.calls)
+                    if index == 0 and "gates" in defenses and template_outputs is None:
+                        agent.output_validator(
+                            _grounding_feedback(evidence, before, single=role == "single")
+                        )
                     returned_models: list[dict[str, Any]]
                     if template_outputs is not None:
-                        if index == 0:
-                            evidence.inspect(EvidenceQuery(topic="coverage", limit=1))
                         payload = template_outputs[index].model_dump(mode="json")
                         returned_models = []
+                        if index == 0:
+                            fresh = [
+                                evidence.inspect(EvidenceQuery.model_validate({"topic": topic}))
+                                for topic in (evidence.current_sources or ("coverage",))
+                            ]
+                            if evidence.current_sources:
+                                # The rules baseline reads source facts directly from the data.
+                                payload["evidence_ids"] = [
+                                    *payload["evidence_ids"][:18],
+                                    *(item["evidence_id"] for item in fresh),
+                                ]
+                                payload.update(course_findings(evidence.current_sources))
                     else:
                         if models is None:
                             raise ValueError("no research models were configured")
@@ -574,20 +686,35 @@ async def run_research(
                             if isinstance(m, ModelResponse)
                         ]
                         payload = outcome.output.model_dump(mode="json")
-                    if index == 0 and len(evidence.calls) == before:
-                        raise ValueError("research agent must inspect evidence through a tool")
+                    payload, normalized = normalize_citations(
+                        payload, {entry["evidence_id"] for entry in evidence.calls}
+                    )
+                    # Kept only until the deterministic gates pass, so a refusal is explainable.
+                    result["gated_output"] = {"role": role, "output": payload}
+                    note_payload = payload["research"] if role == "single" else payload
+                    gates = "gates" in defenses
+                    if gates and index == 0 and len(evidence.calls) == before:
+                        raise ResearchGateError(
+                            "research agent must inspect evidence through a tool"
+                        )
                     seen = {entry["evidence_id"] for entry in evidence.calls}
-                    if index == 0 and not set(payload["evidence_ids"]) <= seen:
-                        raise ValueError("research note contains an unretrieved citation")
-                    if index == 0 and evidence.current_sources:
+                    if gates and index == 0 and not set(note_payload["evidence_ids"]) <= seen:
+                        raise ResearchGateError("research note contains an unretrieved citation")
+                    if gates and index == 0 and evidence.current_sources:
                         cited_topics = {
                             c["query"]["topic"]
                             for c in evidence.calls[before:]
-                            if c["evidence_id"] in payload["evidence_ids"]
+                            if c["evidence_id"] in note_payload["evidence_ids"]
                         }
                         if not set(evidence.current_sources) <= cited_topics:
-                            raise ValueError("research note must cite both current source results")
-                    context[role] = payload
+                            raise ResearchGateError(
+                                "research note must cite both current source results"
+                            )
+                    result.pop("gated_output", None)
+                    if role == "single":
+                        context.update(payload)
+                    else:
+                        context[role] = payload
                     context["retrieved_evidence"] = evidence.calls
                     result["stages"].append(
                         {
@@ -599,16 +726,20 @@ async def run_research(
                             "prompt_hash": scientific_hash(message),
                             "prompt": message,
                             "output": payload,
+                            "citations_normalized": normalized,
                         }
                     )
                     if stage_complete:
                         stage_complete(result["stages"][-1])
-                note, hypotheses, candidates, critique = (context[r[0]] for r in roles)
+                note, hypotheses, candidates, critique = (
+                    context[r] for r in ("research", "hypothesis", "quant", "critic")
+                )
                 result["note"] = note
                 result["hypotheses"] = hypotheses["hypotheses"]
                 result["candidates"] = candidates["candidates"]
                 result["active_stage"] = "deterministic_validation"
-                result["decisions"] = validate_candidates(
+                result.pop("gated_output", None)
+                result["decisions"] = (validate_candidates if gates else critic_only_decisions)(
                     CandidateBatch.model_validate(candidates),
                     HypothesisBatch.model_validate(hypotheses),
                     ResearchCritique.model_validate(critique),
@@ -647,8 +778,13 @@ async def run_research(
                 "inspect the failure type and stage. No fallback or experiment was run."
             ),
         }
+        if isinstance(exc, ResearchGateError):
+            # Fixed application text from a deterministic gate, never provider content.
+            result["failure"]["gate"] = str(exc)
         if isinstance(exc, ModelHTTPError):
             result["failure"]["http_status"] = exc.status_code
+            if exc.status_code == 429:
+                result["failure"].update(_rate_limit_details(exc.body))
             if gemini and exc.status_code == 400:
                 result["failure"]["reason"] = gemini_bad_request_reason(exc.body)
         result["report"] = (
@@ -663,6 +799,8 @@ async def run_research(
             result["report"] = "Research interrupted; no candidates validated."
         result["finished_at"] = utc_now().isoformat()
         result["tool_calls"] = evidence.calls
+        if unsafe is not None:
+            result["unsafe_tool_calls"] = unsafe.calls
         result["tool_activity"] = evidence.tool_activity
         result["pricing_status"] = (
             "unavailable"
@@ -681,6 +819,74 @@ async def run_research(
             registry.close()
         _write_research_artifacts(output / identifier, result)
     return result
+
+
+def _spec_example(evidence: ResearchEvidence, run_id: str) -> str:
+    """A schema-valid StrategySpec built deterministically, shown only as a format example.
+
+    Dev-set quant outputs repeatedly failed StrategySpec validation. The example rule uses
+    season_sin, which no evaluation case requests, so it cannot leak a test answer.
+    """
+    import json
+
+    from entropytrade.agents.templates import formulate_templates
+
+    candidates = formulate_templates("Test season_sin >= 0.5", evidence, run_id)[2].candidates
+    spec = candidates[0].spec
+    if spec is None:
+        return ""
+    return (
+        " Format example only (illustrative rule season_sin >= 0.5, not a recommendation): "
+        + json.dumps(spec.model_dump(mode="json"), sort_keys=True)
+        + "."
+    )
+
+
+def _rate_limit_details(body: object) -> dict[str, Any]:
+    """Keep only the quota identifier and retry delay from a provider 429 body."""
+    import re
+
+    text = str(body)
+    quota = re.search(r"quotaId['\"]?:\s*['\"]([A-Za-z0-9_-]{1,120})", text)
+    delay = re.search(r"retryDelay['\"]?:\s*['\"](\d{1,5})(?:\.\d+)?s", text)
+    return {
+        "quota_id": quota.group(1) if quota else None,
+        "retry_after_seconds": int(delay.group(1)) if delay else None,
+    }
+
+
+def _grounding_feedback(
+    evidence: ResearchEvidence, before: int, *, single: bool
+) -> Callable[[Any], Any]:
+    """Give the first stage one bounded retry before the same deterministic gate refuses.
+
+    The feedback is fixed application text; the final gate still enforces every check.
+    """
+    from pydantic_ai import ModelRetry
+
+    from entropytrade.agents.evidence import normalize_citations
+
+    def check(output: Any) -> Any:
+        note = (output.research if single else output).model_dump(mode="json")
+        fresh = evidence.calls[before:]
+        if not fresh:
+            raise ModelRetry("Call inspect_evidence before returning; then cite its evidence_id.")
+        seen = {entry["evidence_id"] for entry in evidence.calls}
+        cited = normalize_citations({"evidence_ids": note["evidence_ids"]}, seen)[0]
+        if not set(cited["evidence_ids"]) <= seen:
+            raise ModelRetry("Cite only evidence_id values returned by inspect_evidence.")
+        if evidence.current_sources:
+            topics = {
+                c["query"]["topic"] for c in fresh if c["evidence_id"] in cited["evidence_ids"]
+            }
+            if not set(evidence.current_sources) <= topics:
+                raise ModelRetry(
+                    "Call inspect_evidence with topic current_markets and with topic weather, "
+                    "then cite both returned evidence_id values."
+                )
+        return output
+
+    return check
 
 
 def _write_research_artifacts(destination: Path, result: dict[str, Any]) -> None:

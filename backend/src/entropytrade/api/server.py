@@ -483,7 +483,7 @@ class Handler(BaseHTTPRequestHandler):
 
             self.document(200, workspace_summary(self.server.jobs.root))
         elif path == "/api/cis1990":
-            from entropytrade.agents.course_demo import DEMO_MODEL
+            from entropytrade.agents.course_demo import DEMO_MODEL, DEMO_PROMPT, MAX_PROMPT
 
             self.document(
                 200,
@@ -491,6 +491,8 @@ class Handler(BaseHTTPRequestHandler):
                     "csrf_token": self.server.token,
                     "configured": bool(os.environ.get(COURSE_KEY_VARIABLE, "").strip()),
                     "model_name": DEMO_MODEL,
+                    "default_prompt": DEMO_PROMPT,
+                    "max_prompt": MAX_PROMPT,
                     "latest": self.server.jobs.latest_course(),
                 },
             )
@@ -756,8 +758,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.document(409, {"error": "Readiness metadata failed verification"})
                 return
             if self.path == "/api/cis1990":
-                if not isinstance(value, dict) or set(value) - {"api_key"}:
-                    raise ValueError("the course run accepts only an optional Gemini API key")
+                if not isinstance(value, dict) or set(value) - {"api_key", "prompt"}:
+                    raise ValueError(
+                        "the course run accepts only an optional Gemini API key and request"
+                    )
+                from entropytrade.agents.course_demo import DEMO_PROMPT, course_prompt
+
+                raw_prompt = value.get("prompt")
+                if raw_prompt is not None and not isinstance(raw_prompt, str):
+                    raise ValueError("Enter the research request as text.")
+                prompt = course_prompt(raw_prompt)
                 key = value.get("api_key", "")
                 if not isinstance(key, str):
                     raise ValueError("Enter a Gemini API key as text.")
@@ -772,7 +782,14 @@ class Handler(BaseHTTPRequestHandler):
                         {"error": "Enter a Gemini API key or set GEMINI_API_KEY on the server."},
                     )
                     return
-                self.document(202, {"id": self.server.runner.submit_course(key)})
+                self.document(
+                    202,
+                    {
+                        "id": self.server.runner.submit_course(
+                            key, None if prompt == DEMO_PROMPT else prompt
+                        )
+                    },
+                )
                 return
             if self.path == "/api/weather/schedules":
                 self.document(202, self.server.labels.scheduler.create(value))

@@ -64,6 +64,8 @@ def _json(path: Path) -> dict[str, Any]:
 class ResearchEvidence:
     """Built by trusted orchestration, never by an agent. No general file/SQL/network tool."""
 
+    label_untrusted: bool = True
+
     def __init__(
         self,
         config: EvidenceConfig,
@@ -441,12 +443,46 @@ class ResearchEvidence:
                 else None,
                 "total": len(items),
             }
-        envelope = {"untrusted_evidence": value, "query": query.model_dump(mode="json")}
+        # The untrusted label is part of the F6 instruction defense; ablations may remove it.
+        label = "untrusted_evidence" if self.label_untrusted else "evidence"
+        envelope = {label: value, "query": query.model_dump(mode="json")}
         if len(json.dumps(envelope)) > 24_000:
             raise ValueError("tool output too large; request a smaller page")
-        envelope["evidence_id"] = scientific_hash(envelope)
+        digest = scientific_hash(envelope)
+        # Models must copy citations verbatim. A 64-hex digest is routinely mis-copied by
+        # small models, so cite a short handle and retain the full digest for provenance.
+        envelope["evidence_sha256"] = digest
+        envelope["evidence_id"] = "ev-" + digest.removeprefix("sha256:")[:12]
         self.calls.append(envelope)
         return envelope
+
+
+def _citation_key(value: str) -> str:
+    return value.strip().casefold().removeprefix("ev-").removeprefix("sha256:")
+
+
+def normalize_citations(payload: Any, retrieved: set[str]) -> tuple[Any, int]:
+    """Map exact retrieved handles that lost their prefix/case back to the retrieved ID.
+
+    Only an exact 12-hex match is rewritten; anything else is left for the gates to refuse.
+    """
+    lookup = {_citation_key(item): item for item in retrieved}
+    changed = 0
+
+    def fix(value: Any, key: str = "") -> Any:
+        nonlocal changed
+        if isinstance(value, dict):
+            return {name: fix(item, name) for name, item in value.items()}
+        if isinstance(value, list):
+            return [fix(item, key) for item in value]
+        if isinstance(value, str) and key in {"evidence_ids", "source"}:
+            exact = lookup.get(_citation_key(value))
+            if exact is not None and exact != value:
+                changed += 1
+                return exact
+        return value
+
+    return fix(payload), changed
 
 
 def previous_research(path: Path) -> list[dict[str, Any]]:

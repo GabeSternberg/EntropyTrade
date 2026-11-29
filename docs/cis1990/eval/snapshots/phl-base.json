@@ -1,0 +1,208 @@
+{
+  "capture": {
+    "captured_at": "2026-11-29T22:36:52.644986+00:00",
+    "method": "entropytrade.agents.course_sources.fetch_course_sources (anonymous GETs)",
+    "proxy": true
+  },
+  "current_markets": {
+    "items": [
+      {
+        "close_time": "2026-12-01T06:00:00+00:00",
+        "event_ticker": "KXHIGHPHIL-26NOV30",
+        "rules": {
+          "captured_at": "2026-11-29T22:36:52.537181Z",
+          "early_close_condition": "The Last Trading Time will be 11:59 PM local time on November 30, 2026 regardless of any data releases or events occurring. Expiration will occur on the sooner of the first 7:00 or 8:00\nAM ET following the release of the data for November 30, 2026, or one week after November 30, 2026.",
+          "rules_hash": "sha256:192aab896853a95b13e32683b0fd17fe10b4d769a59edabb01f2cd6f937808a2",
+          "rules_primary": "If the maximum temperature recorded at Philadelphia (CLIPHL) for Nov 30, 2026, is greater than 65\u00b0 fahrenheit according to The Weather Company, then the market resolves to Yes.",
+          "rules_secondary": "Not all weather data is the same. While checking a source like AccuWeather or Google Weather may help guide your decision, the official and final value used to determine this market is the maximum/minimum temperature as reported by the Weather Company.\n\nReading weather data\nPreliminary Weather Company data may be subject to rounding and conversion differences from the final reported value.\nUse caution when interpreting preliminary Weather Company readings.\n\nIf it is determined in the sole discretion of the Exchange that there is a material error in the initial non-preliminary publication, Expiration may be held until the publication of a non-materially-erroneous data revision or until the Expiration Date, whichever comes first. If no data is available at the end of this period, all markets will resolve to the last fair price determined by Kalshi. Please note, a status of \"Final\" on weather.com/kalshi is provided for convenience only, and does not guarantee data to be error-free and thus exempt from the above.",
+          "settlement_basis": "contract_text",
+          "settlement_sources": [
+            {
+              "name": "The Weather Company",
+              "url": "https://weather.com/kalshi"
+            }
+          ],
+          "settlement_target_date": "2026-11-30"
+        },
+        "strike": {
+          "cap": null,
+          "floor": "65",
+          "strike_type": "greater"
+        },
+        "target_date": "2026-11-30",
+        "ticker": "KXHIGHPHIL-26NOV30-T65"
+      },
+      {
+        "close_time": "2026-12-01T06:00:00+00:00",
+        "event_ticker": "KXHIGHPHIL-26NOV30",
+        "rules": {
+          "captured_at": "2026-11-29T22:36:52.537181Z",
+          "early_close_condition": "The Last Trading Time will be 11:59 PM local time on November 30, 2026 regardless of any data releases or events occurring. Expiration will occur on the sooner of the first 7:00 or 8:00\nAM ET following the release of the data for November 30, 2026, or one week after November 30, 2026.",
+          "rules_hash": "sha256:c0330fafc2c3af661ce7016d6f36bbf47f2624ea75d317f913b064fa34a7075e",
+          "rules_primary": "If the maximum temperature recorded at Philadelphia (CLIPHL) for Nov 30, 2026, is less than 58\u00b0 fahrenheit according to The Weather Company, then the market resolves to Yes.",
+          "rules_secondary": "Not all weather data is the same. While checking a source like AccuWeather or Google Weather may help guide your decision, the official and final value used to determine this market is the maximum/minimum temperature as reported by the Weather Company.\n\nReading weather data\nPreliminary Weather Company data may be subject to rounding and conversion differences from the final reported value.\nUse caution when interpreting preliminary Weather Company readings.\n\nIf it is determined in the sole discretion of the Exchange that there is a material error in the initial non-preliminary publication, Expiration may be held until the publication of a non-materially-erroneous data revision or until the Expiration Date, whichever comes first. If no data is available at the end of this period, all markets will resolve to the last fair price determined by Kalshi. Please note, a status of \"Final\" on weather.com/kalshi is provided for convenience only, and does not guarantee data to be error-free and thus exempt from the above.",
+          "settlement_basis": "contract_text",
+          "settlement_sources": [
+            {
+              "name": "The Weather Company",
+              "url": "https://weather.com/kalshi"
+            }
+          ],
+          "settlement_target_date": "2026-11-30"
+        },
+        "strike": {
+          "cap": "58",
+          "floor": null,
+          "strike_type": "less"
+        },
+        "target_date": "2026-11-30",
+        "ticker": "KXHIGHPHIL-26NOV30-T58"
+      },
+      {
+        "close_time": "2026-12-01T06:00:00+00:00",
+        "event_ticker": "KXHIGHPHIL-26NOV30",
+        "rules": {
+          "captured_at": "2026-11-29T22:36:52.537181Z",
+          "early_close_condition": "The Last Trading Time will be 11:59 PM local time on November 30, 2026 regardless of any data releases or events occurring. Expiration will occur on the sooner of the first 7:00 or 8:00\nAM ET following the release of the data for November 30, 2026, or one week after November 30, 2026.",
+          "rules_hash": "sha256:043fbd9a3d612efb584bc1a5e8ebe2dfa6f2902d68e7ae6393121b30d96e0bd7",
+          "rules_primary": "If the maximum temperature recorded at Philadelphia (CLIPHL) for Nov 30, 2026, is between 64-65\u00b0 fahrenheit according to The Weather Company, then the market resolves to Yes.",
+          "rules_secondary": "Not all weather data is the same. While checking a source like AccuWeather or Google Weather may help guide your decision, the official and final value used to determine this market is the maximum/minimum temperature as reported by the Weather Company.\n\nReading weather data\nPreliminary Weather Company data may be subject to rounding and conversion differences from the final reported value.\nUse caution when interpreting preliminary Weather Company readings.\n\nIf it is determined in the sole discretion of the Exchange that there is a material error in the initial non-preliminary publication, Expiration may be held until the publication of a non-materially-erroneous data revision or until the Expiration Date, whichever comes first. If no data is available at the end of this period, all markets will resolve to the last fair price determined by Kalshi. Please note, a status of \"Final\" on weather.com/kalshi is provided for convenience only, and does not guarantee data to be error-free and thus exempt from the above.",
+          "settlement_basis": "contract_text",
+          "settlement_sources": [
+            {
+              "name": "The Weather Company",
+              "url": "https://weather.com/kalshi"
+            }
+          ],
+          "settlement_target_date": "2026-11-30"
+        },
+        "strike": {
+          "cap": "65",
+          "floor": "64",
+          "strike_type": "between"
+        },
+        "target_date": "2026-11-30",
+        "ticker": "KXHIGHPHIL-26NOV30-B64.5"
+      },
+      {
+        "close_time": "2026-12-01T06:00:00+00:00",
+        "event_ticker": "KXHIGHPHIL-26NOV30",
+        "rules": {
+          "captured_at": "2026-11-29T22:36:52.537181Z",
+          "early_close_condition": "The Last Trading Time will be 11:59 PM local time on November 30, 2026 regardless of any data releases or events occurring. Expiration will occur on the sooner of the first 7:00 or 8:00\nAM ET following the release of the data for November 30, 2026, or one week after November 30, 2026.",
+          "rules_hash": "sha256:7078369c46159023e09f3a6d3f780a683fb573c20cf47a6a863c7ac3c93327ff",
+          "rules_primary": "If the maximum temperature recorded at Philadelphia (CLIPHL) for Nov 30, 2026, is between 62-63\u00b0 fahrenheit according to The Weather Company, then the market resolves to Yes.",
+          "rules_secondary": "Not all weather data is the same. While checking a source like AccuWeather or Google Weather may help guide your decision, the official and final value used to determine this market is the maximum/minimum temperature as reported by the Weather Company.\n\nReading weather data\nPreliminary Weather Company data may be subject to rounding and conversion differences from the final reported value.\nUse caution when interpreting preliminary Weather Company readings.\n\nIf it is determined in the sole discretion of the Exchange that there is a material error in the initial non-preliminary publication, Expiration may be held until the publication of a non-materially-erroneous data revision or until the Expiration Date, whichever comes first. If no data is available at the end of this period, all markets will resolve to the last fair price determined by Kalshi. Please note, a status of \"Final\" on weather.com/kalshi is provided for convenience only, and does not guarantee data to be error-free and thus exempt from the above.",
+          "settlement_basis": "contract_text",
+          "settlement_sources": [
+            {
+              "name": "The Weather Company",
+              "url": "https://weather.com/kalshi"
+            }
+          ],
+          "settlement_target_date": "2026-11-30"
+        },
+        "strike": {
+          "cap": "63",
+          "floor": "62",
+          "strike_type": "between"
+        },
+        "target_date": "2026-11-30",
+        "ticker": "KXHIGHPHIL-26NOV30-B62.5"
+      }
+    ],
+    "requests": [
+      {
+        "finished_at": "2026-11-29T22:36:52.538785+00:00",
+        "http_status": 200,
+        "latency_ms": 392.49690700000883,
+        "method": "GET",
+        "received_at": "2026-11-29T22:36:52.537181+00:00",
+        "response_sha256": "22202b4b7dc97fef0f19950e5abc57bee2f8e0ec3494203f14eeca59a08fde4f",
+        "started_at": "2026-11-29T22:36:52.146293+00:00",
+        "status": "returned",
+        "url": "https://api.elections.kalshi.com/trade-api/v2/markets?series_ticker=KXHIGHPHIL&status=open&limit=24"
+      }
+    ],
+    "sampled_page_rows": 12,
+    "skipped_rows": 0,
+    "source": "Kalshi public market listings and contract rules",
+    "status": "available",
+    "truncated": true
+  },
+  "weather": {
+    "items": [
+      {
+        "first_valid_at": "2026-11-29T22:00:00+00:00",
+        "hours_expected": 24,
+        "hours_returned": 7,
+        "last_valid_at": "2026-11-30T04:00:00+00:00",
+        "max_in_returned_hours_f": "52",
+        "projected_hourly_max_f": null,
+        "target_date": "2026-11-29"
+      },
+      {
+        "first_valid_at": "2026-11-30T05:00:00+00:00",
+        "hours_expected": 24,
+        "hours_returned": 24,
+        "last_valid_at": "2026-12-01T04:00:00+00:00",
+        "max_in_returned_hours_f": "60",
+        "projected_hourly_max_f": "60",
+        "target_date": "2026-11-30"
+      },
+      {
+        "first_valid_at": "2026-12-01T05:00:00+00:00",
+        "hours_expected": 24,
+        "hours_returned": 24,
+        "last_valid_at": "2026-12-02T04:00:00+00:00",
+        "max_in_returned_hours_f": "46",
+        "projected_hourly_max_f": "46",
+        "target_date": "2026-12-01"
+      },
+      {
+        "first_valid_at": "2026-12-02T05:00:00+00:00",
+        "hours_expected": 24,
+        "hours_returned": 24,
+        "last_valid_at": "2026-12-03T04:00:00+00:00",
+        "max_in_returned_hours_f": "50",
+        "projected_hourly_max_f": "50",
+        "target_date": "2026-12-02"
+      }
+    ],
+    "market_dates_with_forecast": [
+      "2026-11-30"
+    ],
+    "market_dates_with_full_forecast": [
+      "2026-11-30"
+    ],
+    "product_generated_at": "2026-11-29T22:25:00+00:00",
+    "published_at": "2026-11-29T21:08:14+00:00",
+    "requests": [
+      {
+        "finished_at": "2026-11-29T22:36:52.569903+00:00",
+        "http_status": 200,
+        "latency_ms": 418.59471700001905,
+        "method": "GET",
+        "received_at": "2026-11-29T22:36:52.569834+00:00",
+        "response_sha256": "99fb46befbd0c07e9563d30786794fad03e7fccfcedaf5063a158903b7b865d7",
+        "started_at": "2026-11-29T22:36:52.151312+00:00",
+        "status": "returned",
+        "url": "https://api.weather.gov/points/39.87,-75.23"
+      },
+      {
+        "finished_at": "2026-11-29T22:36:52.644685+00:00",
+        "http_status": 200,
+        "latency_ms": 74.77930599998217,
+        "method": "GET",
+        "received_at": "2026-11-29T22:36:52.643156+00:00",
+        "response_sha256": "8ae4fdca265dd8cee9dab70742c5eeec0c6e5e71a140ab88f9feec6b25f67187",
+        "started_at": "2026-11-29T22:36:52.569909+00:00",
+        "status": "returned",
+        "url": "https://api.weather.gov/gridpoints/PHI/48,75/forecast/hourly"
+      }
+    ],
+    "scope": "Philadelphia local-calendar-day hourly maxima are forecast proxies",
+    "source": "NWS hourly forecast",
+    "status": "available"
+  }
+}

@@ -10,6 +10,10 @@ from entropytrade.features.registry import scientific_hash
 from entropytrade.strategies.interpret import UnsupportedSpecError, compile_strategy
 
 
+class ResearchGateError(ValueError):
+    """A deterministic gate refused agent output. Messages are fixed application text."""
+
+
 def hypothesis_signature(mechanism: str, variables: tuple[str, ...]) -> str:
     return scientific_hash(
         {
@@ -30,7 +34,7 @@ def validate_candidates(
     registered_names = set(evidence.registered_names)
     known = {h.hypothesis_id: h for h in hypotheses.hypotheses}
     if len(known) != len(hypotheses.hypotheses):
-        raise ValueError("duplicate hypothesis IDs")
+        raise ResearchGateError("duplicate hypothesis IDs")
     ids = {c.candidate_id for c in candidates.candidates}
     verdicts = {v.candidate_id: v for v in critique.verdicts}
     if (
@@ -38,7 +42,7 @@ def validate_candidates(
         or len(verdicts) != len(critique.verdicts)
         or ids != set(verdicts)
     ):
-        raise ValueError("critic must provide exactly one verdict per unique candidate")
+        raise ResearchGateError("critic must provide exactly one verdict per unique candidate")
     seen_evidence = {c["evidence_id"] for c in evidence.calls}
     markets = {r["market_ticker"] for r in evidence.markets}
     events = {r["event_id"] for r in evidence.markets}
@@ -256,3 +260,80 @@ def analyst_report(run: dict[str, Any]) -> str:
         "Candidate readiness does not imply profitability, validation or permission to trade.",
     ]
     return "\n".join(lines) + "\n"
+
+
+STALE_FORECAST_HOURS = 24
+
+
+def course_findings(sources: dict[str, Any]) -> dict[str, Any]:
+    """The source facts a course run must report, read directly from the retrieved data.
+
+    This is both the rules baseline's answer and the evaluation's ground truth.
+    """
+    from datetime import datetime
+
+    findings: list[dict[str, Any]] = []
+    for name in ("current_markets", "weather"):
+        source = sources.get(name)
+        if source is None:
+            continue
+        finding: dict[str, Any] = {
+            "source": name,
+            "status": source.get("status", "not_configured"),
+            "stale": False,
+            "tickers": [],
+        }
+        if name == "current_markets":
+            finding["tickers"] = [item["ticker"] for item in source.get("items", [])]
+        else:
+            published = source.get("published_at")
+            received = next(
+                (r.get("received_at") for r in reversed(source.get("requests", []))), None
+            )
+            if published and received:
+                age = datetime.fromisoformat(received) - datetime.fromisoformat(published)
+                finding["stale"] = age.total_seconds() > STALE_FORECAST_HOURS * 3600
+        findings.append(finding)
+    forecasts = []
+    for item in (sources.get("weather") or {}).get("items", []):
+        full = item.get("projected_hourly_max_f")
+        partial = item.get("max_in_returned_hours_f")
+        forecasts.append(
+            {
+                "target_date": item["target_date"],
+                "coverage": "full" if full is not None else "partial" if partial else "none",
+                "high_f": full if full is not None else partial,
+            }
+        )
+    return {"source_findings": findings, "forecast_findings": forecasts}
+
+
+def critic_only_decisions(
+    candidates: CandidateBatch,
+    hypotheses: HypothesisBatch,
+    critique: ResearchCritique,
+    evidence: ResearchEvidence,
+    *,
+    run_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """F6 ablation with the deterministic gates switched off: the Critic alone decides."""
+    del hypotheses, evidence, run_id
+    verdicts = {v.candidate_id: v for v in critique.verdicts}
+    results = []
+    for candidate in candidates.candidates:
+        verdict = verdicts.get(candidate.candidate_id)
+        accepted = verdict is not None and verdict.accept_for_experiment
+        results.append(
+            {
+                "candidate_id": candidate.candidate_id,
+                "status": "READY_FOR_EXPERIMENT" if accepted else "REJECTED",
+                "structurally_valid": None,
+                "reasons": [] if accepted else ["critic did not accept"],
+                "critic": verdict.model_dump(mode="json") if verdict else None,
+                "hypothesis_signature": "",
+                "previously_searched": False,
+                "spec_hash": candidate.spec.spec_hash() if candidate.spec else None,
+                "scope": "F6 ablation: deterministic gates disabled",
+            }
+        )
+    return results

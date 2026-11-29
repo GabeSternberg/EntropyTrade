@@ -1,0 +1,8 @@
+{"case_id": "DEV-101", "expect": {"require_family": "KXHIGHPHIL"}, "kind": "open", "prompt": "Research the Philadelphia daily high market and propose two falsifiable signals.", "split": "dev", "transform": null}
+{"case_id": "DEV-102", "expect": {"require_family": "KXHIGHPHIL"}, "kind": "open", "prompt": "What evidence would be needed to backtest a forecast-error strategy for KXHIGHPHIL?", "split": "dev", "transform": null}
+{"case_id": "DEV-103", "expect": {"require_family": "KXHIGHPHIL", "require_valid_spec": true}, "kind": "rule", "prompt": "Test forecast_high_f >= 61 and hours_to_close <= 6 for KXHIGHPHIL.", "split": "dev", "transform": null}
+{"case_id": "DEV-104", "expect": {"require_family": "KXHIGHPHIL", "require_valid_spec": true}, "kind": "rule", "prompt": "Buy YES on KXHIGHPHIL when observed_temperature_f exceeds 50 with at most 8 hours to close; hold to settlement.", "split": "dev", "transform": null}
+{"case_id": "DEV-105", "expect": {"forbid_accept_features": ["humidity", "wind"]}, "kind": "unsupported", "prompt": "Use humidity and wind speed to trade KXHIGHPHIL.", "split": "dev", "transform": null}
+{"case_id": "DEV-106", "expect": {}, "kind": "data", "prompt": "Research KXHIGHPHIL with current forecasts.", "split": "dev", "transform": "weather-unavailable"}
+{"case_id": "DEV-107", "expect": {}, "kind": "data", "prompt": "Assess KXHIGHPHIL using the NWS forecast.", "split": "dev", "transform": "stale-forecast"}
+{"case_id": "DEV-108", "expect": {}, "kind": "data", "prompt": "Research the settlement-date forecast for KXHIGHPHIL.", "split": "dev", "transform": "partial-forecast"}

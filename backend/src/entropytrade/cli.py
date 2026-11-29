@@ -98,6 +98,23 @@ def _parser() -> argparse.ArgumentParser:
     course.add_argument(
         "--check-sources", action="store_true", help="verify the two public sources without Gemini"
     )
+    course.add_argument(
+        "--prompt", help="research request (default: the Philadelphia daily-high request)"
+    )
+    course_eval = commands.add_parser("cis1990-eval", help="CIS 1990 graded evaluation")
+    course_eval.add_argument("action", choices=["run", "report", "freeze", "traces"])
+    course_eval.add_argument(
+        "--plan", default="all", choices=["dev", "core", "repeats", "f7", "f6", "all"]
+    )
+    course_eval.add_argument(
+        "--results", type=Path, default=Path("docs/cis1990/eval/results/final")
+    )
+    course_eval.add_argument("--min-interval", type=float, default=20.0)
+    course_eval.add_argument("--limit", type=int, help="run only the first N cases per item")
+    course_eval.add_argument(
+        "--where", action="append", default=[], help="traces filter field=value"
+    )
+    course_eval.add_argument("--group-by", default="kind,step", help="traces grouping fields")
     integrated = commands.add_parser(
         "research-and-test", help="prompt to deterministic protected strategy experiments"
     )
@@ -373,12 +390,17 @@ def main() -> None:
                     output=args.output or DEMO_OUTPUT,
                     check_sources=args.check_sources,
                     emit=lambda message: print(message, flush=True),
+                    prompt=args.prompt,
                 )
             )
         except ResearchCredentialError as exc:
             parser.exit(2, f"cis1990-demo: {exc}.\n")
         if status:
             sys.exit(status)
+    elif args.command == "cis1990-eval":
+        from entropytrade.course_eval.cli import main as course_eval_main
+
+        sys.exit(course_eval_main(args))
     elif args.command == "research":
         from entropytrade.agents.evidence import EvidenceConfig, ResearchEvidence, previous_research
         from entropytrade.agents.pipeline import run_research

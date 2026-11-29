@@ -23,6 +23,19 @@ DEMO_PROMPT = (
 )
 
 
+MAX_PROMPT = 2000
+
+
+def course_prompt(prompt: str | None) -> str:
+    """Validate a replacement research request; None selects the default request."""
+    if prompt is None or not prompt.strip():
+        return DEMO_PROMPT
+    text = prompt.strip()
+    if len(text) > MAX_PROMPT or any(ord(c) < 32 and c not in "\n\t" for c in text):
+        raise ValueError(f"research request must be 1-{MAX_PROMPT} printable characters")
+    return text
+
+
 def redact_course_value(value: Any, key: str) -> Any:
     if isinstance(value, str):
         return value.replace(key, "[redacted]")
@@ -59,8 +72,13 @@ async def run_philadelphia_research(
     progress: Callable[[str, str], None] | None = None,
     sources_ready: Callable[[dict[str, Any]], None] | None = None,
     stage_complete: Callable[[dict[str, Any]], None] | None = None,
+    prompt: str | None = None,
 ) -> dict[str, Any]:
-    """The shared CLI and website workflow. Inputs are fixed by the application."""
+    """The shared CLI and website workflow.
+
+    Sources, provider and budgets are fixed by the application. The research request can be
+    replaced (for example by a TA during the demo); it is untrusted text like any evidence.
+    """
     key = research_key(DEMO_PROVIDER)
     if progress:
         progress("sources", "Retrieving public Kalshi listings and NWS forecast hours")
@@ -77,7 +95,7 @@ async def run_philadelphia_research(
         current_sources=sources,
     )
     return await run_research(
-        prompt=DEMO_PROMPT,
+        prompt=course_prompt(prompt),
         evidence=evidence,
         provider=DEMO_PROVIDER,
         registry_path=registry,
@@ -90,7 +108,13 @@ async def run_philadelphia_research(
     )
 
 
-async def run_course_demo(*, output: Path, check_sources: bool, emit: Callable[[str], None]) -> int:
+async def run_course_demo(
+    *,
+    output: Path,
+    check_sources: bool,
+    emit: Callable[[str], None],
+    prompt: str | None = None,
+) -> int:
     if check_sources:
         emit("Runtime: public-source check only | Evidence: live public GETs")
         sources = await fetch_course_sources()
@@ -108,10 +132,12 @@ async def run_course_demo(*, output: Path, check_sources: bool, emit: Callable[[
         f"Runtime: Gemini API via PydanticAI ({DEMO_MODEL}) | "
         "Evidence: live GETs and retained coverage"
     )
-    emit(f"Request: {DEMO_PROMPT}")
+    request = course_prompt(prompt)
+    emit(f"Request: {request}")
     result = await run_philadelphia_research(
         repo=Path.cwd(),
         output=output,
+        prompt=request,
         progress=lambda _, message: emit(message),
         sources_ready=lambda sources: _describe_sources(sources, emit),
     )

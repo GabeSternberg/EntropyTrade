@@ -157,13 +157,23 @@
     const credential = h("div", { class: "course-key" },
       h("label", { class: "field-label", for: keyInput.id }, "Gemini API key"),
       h("div", { class: "course-key-row" }, keyInput, toggle), keyHelp);
+    const promptInput = h("textarea", {
+      id: "course-prompt", class: "input course-prompt", rows: 4, maxlength: 2000, spellcheck: "true",
+      "aria-describedby": "course-prompt-help",
+    });
+    const promptField = h("div", { class: "course-key" },
+      h("label", { class: "field-label", for: promptInput.id }, "Research request"),
+      promptInput,
+      h("p", { id: "course-prompt-help", class: "muted" },
+        "Edit to ask a different question. Sources (Kalshi and NWS for Philadelphia), model and budgets stay fixed."));
     const message = h("div", { role: "status", "aria-live": "polite" }, "Checking server configuration…");
     const content = h("div", { class: "stack" }, stageCards(null));
     const issue = h("div");
     header.append(h("div", { class: "page-actions" }, start));
-    root.append(credential, message, issue, content);
+    root.append(credential, promptField, message, issue, content);
     const config = await ET.api(endpoint, { fresh: true });
     if (!current()) return;
+    promptInput.value = config.default_prompt || "";
     if (config.configured) {
       keyHelp.textContent += " Leave blank to use the server’s configured key.";
     }
@@ -172,9 +182,11 @@
     let active = false;
     let submitting = false;
     function updateStart() {
-      start.disabled = active || submitting || (!config.configured && !keyInput.value.trim());
+      start.disabled = active || submitting || !promptInput.value.trim() ||
+        (!config.configured && !keyInput.value.trim());
     }
     keyInput.addEventListener("input", updateStart);
+    promptInput.addEventListener("input", updateStart);
     keyInput.addEventListener("keydown", event => {
       if (event.key === "Enter") start.click();
     });
@@ -199,8 +211,10 @@
       displayed = job?.updated_at;
       const failure = result?.failure;
       const controlled = result?.data_mode === "controlled_http";
+      const request = job ? (job.request?.prompt || config.default_prompt) : null;
       content.replaceChildren(
         ...[
+          request ? card({ title: "Research request" }, h("p", { class: "course-request" }, request)) : null,
           controlled ? callout("Controlled HTTP test run. Sources and model responses are fixture data.", "warn") : null,
           failure ? callout([failure.type, roles[failure.stage] || failure.stage,
             failure.http_status && "HTTP " + failure.http_status, failure.reason].filter(Boolean).join(" · "), "error") :
@@ -247,13 +261,14 @@
       setKeyVisible(false);
       submitting = true;
       keyInput.disabled = true;
+      promptInput.disabled = true;
       toggle.disabled = true;
       updateStart();
       issue.replaceChildren();
-      message.textContent = "Queuing Philadelphia weather research…";
+      message.textContent = "Queuing research…";
       content.replaceChildren(stageCards(null));
       try {
-        const result = await post(endpoint, { api_key: keyInput.value.trim() });
+        const result = await post(endpoint, { api_key: keyInput.value.trim(), prompt: promptInput.value.trim() });
         keyInput.value = "";
         if (!current()) return;
         active = true;
@@ -266,6 +281,7 @@
       } finally {
         submitting = false;
         keyInput.disabled = false;
+        promptInput.disabled = false;
         toggle.disabled = false;
         updateStart();
       }

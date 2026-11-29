@@ -1,5 +1,9 @@
 """Typed notes the research agents return. None of these is an order."""
 
+from datetime import date
+from decimal import Decimal
+from typing import Literal
+
 from pydantic import Field
 
 from entropytrade.domain.base import DomainModel
@@ -79,3 +83,32 @@ class CandidateVerdict(DomainModel):
 
 class ResearchCritique(DomainModel):
     verdicts: tuple[CandidateVerdict, ...] = Field(min_length=1, max_length=8)
+
+
+# CIS 1990 course runs with live sources report source facts in typed fields so that
+# fidelity to the retrieved data can be graded programmatically.
+class SourceFinding(DomainModel):
+    source: Literal["current_markets", "weather"]
+    status: Literal["available", "unavailable", "not_configured"]
+    stale: bool = False
+    tickers: tuple[str, ...] = Field(default=(), max_length=24)
+
+
+class ForecastFinding(DomainModel):
+    target_date: date
+    coverage: Literal["full", "partial", "none"]
+    high_f: Decimal | None = None
+
+
+class CourseEvidenceNote(EvidenceNote):
+    source_findings: tuple[SourceFinding, ...] = Field(min_length=1, max_length=2)
+    forecast_findings: tuple[ForecastFinding, ...] = Field(default=(), max_length=6)
+
+
+class SingleAgentReport(DomainModel):
+    """The all-tools single-agent baseline returns every stage's output in one response."""
+
+    research: CourseEvidenceNote
+    hypothesis: HypothesisBatch
+    quant: CandidateBatch
+    critic: ResearchCritique

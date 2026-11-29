@@ -415,8 +415,14 @@ def operational_models(prompt: str, evidence: object, run_id: str) -> tuple[Test
             for c in candidates
         )
     )
+    note_output = note.model_dump(mode="json")
+    if data.current_sources:
+        from entropytrade.agents.validation import course_findings
+
+        # Course runs report typed source facts; the fixture copies them from the data.
+        note_output.update(course_findings(data.current_sources))
     return (
-        TestModel(custom_output_args=note.model_dump(mode="json"), call_tools=["inspect_evidence"]),
+        TestModel(custom_output_args=note_output, call_tools=["inspect_evidence"]),
         TestModel(custom_output_args=hypotheses.model_dump(mode="json"), call_tools=[]),
         TestModel(
             custom_output_args=CandidateBatch(candidates=tuple(candidates)).model_dump(mode="json"),

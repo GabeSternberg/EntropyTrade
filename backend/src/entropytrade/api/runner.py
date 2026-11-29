@@ -54,12 +54,12 @@ class Runner:
                     "legacy research worker has not stopped; workspace lease retained"
                 )
 
-    def submit_course(self, key: str) -> str:
+    def submit_course(self, key: str, prompt: str | None = None) -> str:
         # The worker waits on the same lock before consuming the credential.
         with self._course_key_lock:
             if self.stop.is_set():
                 raise ValueError("The research worker has stopped.")
-            job_id, created = self.jobs.create_course()
+            job_id, created = self.jobs.create_course(prompt)
             if created and key:
                 self._course_keys[job_id] = key
         return job_id
@@ -117,6 +117,7 @@ class Runner:
                 "NO_PROXY",
                 "SSL_CERT_FILE",
                 "SSL_CERT_DIR",
+                "ENTROPYTRADE_COURSE_PROXY",
             ):
                 if name in os.environ:
                     environment[name] = os.environ[name]

@@ -84,6 +84,7 @@ ban-relative-imports = "all"
 "backend/src/entropytrade/agents/**" = ["TID251"]
 "backend/tests/**" = ["S101", "FBT", "ARG", "PLR2004"]
 "backend/src/entropytrade/cli.py" = ["T201"]
+"backend/src/entropytrade/course_eval/cli.py" = ["T201"]
 
 # ---------------------------------------------------------------- mypy
 [tool.mypy]
