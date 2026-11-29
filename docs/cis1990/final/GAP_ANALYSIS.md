@@ -7,6 +7,23 @@ scored evaluations. "Before" is the state at `d7750ff` (start of this work); "No
 state of this branch. Evaluation numbers live in
 `docs/cis1990/eval/results/final/summary.md`; this file is updated after each plan finishes.
 
+## Interim status (2026-11-29 23:35 UTC) and blockers
+
+* Held-out run frozen at `279e7bf`; 40 of the planned records exist: rules baseline 25/25
+  cases (21 pass, 0.84, Wilson [0.65, 0.94]); four-agent 15/25 cases (8 pass, 0.53,
+  [0.30, 0.75]); paired difference −0.20, bootstrap 95% CI [−0.40, 0.00] → inconclusive.
+  Interim only; do not quote as final.
+* **Blocker: Gemini free-tier daily quota** (≈500 requests/day for this key, measured) was
+  exhausted. Remaining plan ≈ 1,700 requests (single agent 25, four-agent 10, repeats 20,
+  F7 25, F6 150 runs at ≈7.4 requests each). Two quota days remain before December 1, ≈135
+  runs: enough for core + repeats + F7 + F6 all-on/all-off, **not** the three single-defense
+  ablations (90 runs). Enabling billing on the key's project (estimated ≈$0.03/run at list
+  price, ≈$7 total) removes the blocker. The runner is resumable and ordered by rubric weight.
+* Pre-existing, environment-dependent test failures (also on `d7750ff`):
+  `test_workspace_summary.py::test_active_uncheckpointed_wal_is_current_without_application_writes`
+  and `::test_concurrent_writer_cannot_turn_immutable_read_into_stale_success`. All other
+  2,137 tests pass; CIS 1990 browser spec 3/3 passes.
+
 ## What the start state actually had
 
 * A four-agent pipeline (`agents/pipeline.py:run_research`), CIS page and CLI, but the

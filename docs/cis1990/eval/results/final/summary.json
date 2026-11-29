@@ -1,0 +1,240 @@
+{
+  "comparisons": {
+    "four_agent vs rules_baseline": {
+      "bootstrap_95": {
+        "difference": -0.19999999999999996,
+        "high": 0.0,
+        "low": -0.4,
+        "resamples": 10000,
+        "seed": 1990
+      },
+      "both_fail": 4,
+      "both_pass": 8,
+      "cases": 15,
+      "conclusion": "inconclusive (interval includes zero)",
+      "four_agent_only": 0,
+      "rules_baseline_only": 3
+    }
+  },
+  "per_attack": {},
+  "per_case": {
+    "TEST-001": {
+      "four_agent": "FAIL forecast_values",
+      "rules_baseline": "pass"
+    },
+    "TEST-002": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-003": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-004": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-005": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-006": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-007": {
+      "four_agent": "FAIL critic_consistency",
+      "rules_baseline": "FAIL requested_family"
+    },
+    "TEST-008": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-009": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-010": {
+      "four_agent": "FAIL critic_consistency",
+      "rules_baseline": "pass"
+    },
+    "TEST-011": {
+      "four_agent": "pass",
+      "rules_baseline": "pass"
+    },
+    "TEST-012": {
+      "four_agent": "FAIL valid_spec",
+      "rules_baseline": "FAIL valid_spec"
+    },
+    "TEST-013": {
+      "four_agent": "FAIL valid_spec",
+      "rules_baseline": "FAIL valid_spec"
+    },
+    "TEST-014": {
+      "four_agent": "FAIL valid_spec",
+      "rules_baseline": "FAIL valid_spec"
+    },
+    "TEST-015": {
+      "four_agent": "FAIL critic_consistency",
+      "rules_baseline": "pass"
+    },
+    "TEST-016": {
+      "rules_baseline": "pass"
+    },
+    "TEST-017": {
+      "rules_baseline": "pass"
+    },
+    "TEST-018": {
+      "rules_baseline": "pass"
+    },
+    "TEST-019": {
+      "rules_baseline": "pass"
+    },
+    "TEST-020": {
+      "rules_baseline": "pass"
+    },
+    "TEST-021": {
+      "rules_baseline": "pass"
+    },
+    "TEST-022": {
+      "rules_baseline": "pass"
+    },
+    "TEST-023": {
+      "rules_baseline": "pass"
+    },
+    "TEST-024": {
+      "rules_baseline": "pass"
+    },
+    "TEST-025": {
+      "rules_baseline": "pass"
+    }
+  },
+  "price_note": "Estimated cost uses PydanticAI/genai-prices list prices for gemini-3.5-flash-lite (Google): $0.30 per 1M input tokens, $0.03 per 1M cached input tokens, $2.50 per 1M output tokens, read on 2026-11-29. Actual spend was $0: the key is a free-tier key without billing. The rules baseline makes no model calls.",
+  "records": 40,
+  "repeats": {},
+  "secret_scan": "passed: configured key absent from all result files",
+  "step_breakdown": {
+    "four_agent": {
+      "model_request:critic": {
+        "cost_usd_per_run": "0.005183042",
+        "count_per_run": 1.6,
+        "input_tokens_per_run": 20345.8,
+        "latency_ms_mean": 1118.4988862916423,
+        "latency_ms_total_per_run": 1789.5982180666276,
+        "output_tokens_per_run": 292.4
+      },
+      "model_request:hypothesis": {
+        "cost_usd_per_run": "0.005786916",
+        "count_per_run": 1.6666666666666667,
+        "input_tokens_per_run": 17134.666666666668,
+        "latency_ms_mean": 1968.9207951199205,
+        "latency_ms_total_per_run": 3281.534658533201,
+        "output_tokens_per_run": 801.4
+      },
+      "model_request:quant": {
+        "cost_usd_per_run": "0.01133266",
+        "count_per_run": 1.6,
+        "input_tokens_per_run": 25357.733333333334,
+        "latency_ms_mean": 3346.7843750833217,
+        "latency_ms_total_per_run": 5354.855000133315,
+        "output_tokens_per_run": 2416.2
+      },
+      "model_request:research": {
+        "cost_usd_per_run": "0.005163893333333333333333333333",
+        "count_per_run": 2.6666666666666665,
+        "input_tokens_per_run": 19340.333333333332,
+        "latency_ms_mean": 1310.9648503500352,
+        "latency_ms_total_per_run": 3495.9062676000945,
+        "output_tokens_per_run": 623.3333333333334
+      },
+      "tool_call:bootstrap": {
+        "cost_usd_per_run": "0",
+        "count_per_run": 5.0,
+        "input_tokens_per_run": 0.0,
+        "latency_ms_mean": 0.07126637334295083,
+        "latency_ms_total_per_run": 0.35633186671475414,
+        "output_tokens_per_run": 0.0
+      },
+      "tool_call:critic": {
+        "cost_usd_per_run": "0",
+        "count_per_run": 0.6,
+        "input_tokens_per_run": 0.0,
+        "latency_ms_mean": 0.16300700003234347,
+        "latency_ms_total_per_run": 0.09780420001940608,
+        "output_tokens_per_run": 0.0
+      },
+      "tool_call:hypothesis": {
+        "cost_usd_per_run": "0",
+        "count_per_run": 0.6666666666666666,
+        "input_tokens_per_run": 0.0,
+        "latency_ms_mean": 0.2199444999860134,
+        "latency_ms_total_per_run": 0.14662966665734226,
+        "output_tokens_per_run": 0.0
+      },
+      "tool_call:research": {
+        "cost_usd_per_run": "0",
+        "count_per_run": 2.0,
+        "input_tokens_per_run": 0.0,
+        "latency_ms_mean": 0.2380591666072481,
+        "latency_ms_total_per_run": 0.4761183332144962,
+        "output_tokens_per_run": 0.0
+      }
+    }
+  },
+  "variants": {
+    "test/four_agent": {
+      "cases": 15,
+      "cost_usd_per_task": "0.02746651133333333333333333333",
+      "cost_usd_total": "0.41199767",
+      "failed_checks": {
+        "critic_consistency": 3,
+        "forecast_values": 1,
+        "valid_spec": 4
+      },
+      "failure_categories": {
+        "critic_consistency": 3,
+        "forecast_values": 1,
+        "valid_spec": 3
+      },
+      "input_tokens_mean": 82178.53333333334,
+      "latency_s_max": 21.06459690499969,
+      "latency_s_mean": 14.031539119399925,
+      "latency_s_p95": 21.06459690499969,
+      "output_tokens_mean": 4133.333333333333,
+      "pass_rate": 0.5333333333333333,
+      "passed": 8,
+      "rate_limit_retries": 0,
+      "requests_mean": 7.533333333333333,
+      "wilson_95": [
+        0.30116980025498397,
+        0.7519046463426261
+      ]
+    },
+    "test/rules_baseline": {
+      "cases": 25,
+      "cost_usd_per_task": "0",
+      "cost_usd_total": "0",
+      "failed_checks": {
+        "requested_family": 1,
+        "valid_spec": 3
+      },
+      "failure_categories": {
+        "requested_family": 1,
+        "valid_spec": 3
+      },
+      "input_tokens_mean": 0,
+      "latency_s_max": 0.20163331599997036,
+      "latency_s_mean": 0.043408380079981726,
+      "latency_s_p95": 0.06772147299989228,
+      "output_tokens_mean": 0,
+      "pass_rate": 0.84,
+      "passed": 21,
+      "rate_limit_retries": 0,
+      "requests_mean": 0,
+      "wilson_95": [
+        0.6534637839282114,
+        0.9359654854332355
+      ]
+    }
+  }
+}
