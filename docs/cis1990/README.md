@@ -51,9 +51,9 @@ uv run --locked entropytrade cis1990-eval run --plan all
 ```
 
 This runs, in order, the core comparison on the 25 held-out test cases (rules baseline,
-four-agent agent, single all-tools agent), the F7 compact-handoff variant, the repeat sample
-(5 fixed cases × 2 extra runs per system), and the F6 attack suite (30 attacks × 5 defense
-configurations). Results append to `docs/cis1990/eval/results/final/records.jsonl` and the
+four-agent agent, single all-tools agent), the repeat sample (5 fixed cases × 2 extra runs
+per system), the F7 compact-handoff variant, and the F6 attack suite (30 attacks × 5 defense
+configurations, all-on and all-off first). Results append to `docs/cis1990/eval/results/final/records.jsonl` and the
 command is **resumable**: re-running skips finished (case, variant, repeat) records, so a
 free-tier daily-quota stop (exit 3) resumes without re-running or cherry-picking cases. It
 paces provider runs (`--min-interval`, default 20 s) and records every HTTP 429 retry.

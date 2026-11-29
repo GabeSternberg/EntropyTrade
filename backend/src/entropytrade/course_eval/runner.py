@@ -68,7 +68,9 @@ def plan(name: str) -> list[tuple[str, str, int]]:
     if name == "f6":
         return [("adversarial", v, 0) for v in F6]
     if name == "all":
-        return plan("core") + plan("f7") + plan("repeats") + plan("f6")
+        # Rubric priority under the free-tier daily quota: core comparison, the required
+        # repeat sample, the F7 comparison, then F6 (all-on/all-off before single ablations).
+        return plan("core") + plan("repeats") + plan("f7") + plan("f6")
     raise ValueError(f"unknown plan {name}")
 
 
