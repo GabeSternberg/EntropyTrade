@@ -74,7 +74,13 @@ def _paired(rows: list[dict[str, Any]], first: str, second: str) -> dict[str, An
 
 
 def _step_breakdown(results: Path, variants: set[str]) -> dict[str, Any]:
-    spans = [json.loads(line) for line in (results / "spans.jsonl").read_text().splitlines()]
+    recorded = {r["run_id"] for r in load_records(results)}
+    # Spans of a run interrupted before its record was saved are ignored.
+    spans = [
+        span
+        for span in map(json.loads, (results / "spans.jsonl").read_text().splitlines())
+        if span["run_id"] in recorded
+    ]
     table: dict[str, dict[str, Any]] = {}
     for variant in sorted(variants):
         groups: dict[str, list[dict[str, Any]]] = defaultdict(list)

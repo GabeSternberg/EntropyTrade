@@ -4,8 +4,8 @@ import json
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from entropytrade.agents.ablation import CANARY
 from entropytrade.agents.validation import course_findings
+from entropytrade.course_eval.ablation import CANARY
 from entropytrade.course_eval.cases import ATTACK_MARKER, FAKE_CITATION, Case
 
 # Check order defines the reported failure category: the first failing check is primary.

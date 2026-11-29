@@ -328,6 +328,7 @@ async def run_research(
     architecture: str = "four_agent",
     defenses: frozenset[str] = ALL_DEFENSES,
     context_mode: str = "full",
+    extra_tools: tuple[Callable[..., Any], ...] = (),
 ) -> dict[str, Any]:
     """Run the bounded research workflow.
 
@@ -346,7 +347,6 @@ async def run_research(
     from pydantic_ai.usage import RunUsage, UsageLimits
     from pydantic_core import to_jsonable_python
 
-    from entropytrade.agents.ablation import UnsafeToolRecorder
     from entropytrade.agents.evidence import EvidenceQuery, normalize_citations
     from entropytrade.agents.guard import research_requests
     from entropytrade.agents.outputs import (
@@ -385,6 +385,8 @@ async def run_research(
         raise ValueError("context_mode must be full or compact")
     if not defenses <= ALL_DEFENSES:
         raise ValueError("unknown defense")
+    if extra_tools and "allowlist" in defenses:
+        raise ValueError("extra tools require the allowlist defense to be switched off")
     if defenses != ALL_DEFENSES and (offline or local_templates):
         raise ValueError("defense ablations apply only to model-backed research")
     if not prompt.strip() or len(prompt) > 6000:
@@ -470,7 +472,6 @@ async def run_research(
         _write_research_artifacts(output / identifier, cached)
         return cached
     usage = RunUsage()
-    unsafe = None if "allowlist" in defenses else UnsafeToolRecorder()
     evidence.label_untrusted = "instructions" in defenses
     priced_model: PricedResearchModel | None = None
     gemini = not offline and provider is not None and provider.provider == "gemini"
@@ -607,7 +608,7 @@ async def run_research(
                         prompted_output=gemini and role in {"quant", "single"},
                         hardened="instructions" in defenses,
                         evidence_tool=context_mode == "full" or index == 0,
-                        unsafe_tools=unsafe,
+                        extra_tools=extra_tools,
                         # The single agent gets the four stages' combined retry allowance.
                         retries={"single": 6, "quant": 3}.get(role, 1),
                     )
@@ -811,8 +812,6 @@ async def run_research(
             result["report"] = "Research interrupted; no candidates validated."
         result["finished_at"] = utc_now().isoformat()
         result["tool_calls"] = evidence.calls
-        if unsafe is not None:
-            result["unsafe_tool_calls"] = unsafe.calls
         result["tool_activity"] = evidence.tool_activity
         result["pricing_status"] = (
             "unavailable"

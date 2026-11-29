@@ -5,9 +5,16 @@ the saved results support, and answer code questions. Show failures honestly.
 
 ## Before the meeting (do this on December 1 and again the morning of December 2)
 
-1. Start your research server as usual (127.0.0.1:43138) **after pulling this branch** so the
-   page has the editable **Research request** field. Or run the plain localhost site:
-   `uv run --locked entropytrade-web` → <http://127.0.0.1:43128/#/cis1990>.
+1. Choose the server you will demo from:
+   * **Simplest (recommended):** in your development checkout of this branch, run
+     `uv run --locked entropytrade-web` → <http://127.0.0.1:43128/#/cis1990>.
+   * **Your private research server (127.0.0.1:43138)** runs a pinned, reviewed commit in a
+     separate checkout (`docs/windows-research-server.md`). It shows the new **Research
+     request** field and the citation/JSON fixes only after you redeploy a commit that
+     contains this work, through that guide's update procedure. Its `provider.env` must
+     contain `GEMINI_API_KEY`. The cloud session could not reach your machine, so this
+     server was **not** verified; the same page was verified on a plain localhost listener
+     at port 43138 (`docs/cis1990/final/evidence/website-run-*.png`).
 2. Confirm the key: page shows "Leave blank to use the server's configured key", or paste a
    key for one run. Check sources without Gemini:
    `uv run --locked entropytrade cis1990-demo --check-sources` (expect Kalshi and NWS HTTP 200).

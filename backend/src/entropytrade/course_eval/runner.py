@@ -23,6 +23,7 @@ from typing import Any
 from entropytrade.agents.course_demo import DEMO_PROVIDER, redact_course_value
 from entropytrade.agents.evidence import EvidenceConfig, ResearchEvidence
 from entropytrade.agents.pipeline import ALL_DEFENSES, run_research
+from entropytrade.course_eval.ablation import UnsafeToolRecorder
 from entropytrade.course_eval.cases import (
     EVAL_ROOT,
     Case,
@@ -136,9 +137,7 @@ def _spans(record: dict[str, Any], result: dict[str, Any]) -> list[dict[str, Any
             }
         )
     for call in result.get("unsafe_tool_calls", []):
-        rows.append(
-            {**base, "kind": "unsafe_tool_call", "step": call["role"], "tool": call["tool"]}
-        )
+        rows.append({**base, "kind": "unsafe_tool_call", "step": "any", "tool": call["tool"]})
     return rows
 
 
@@ -217,6 +216,8 @@ class Runner:
                 self.config, history=poisoned_history(case.transform), current_sources=sources
             )
             setup_ms = (time.monotonic() - setup) * 1000
+            defenses = frozenset(spec.get("defenses", sorted(ALL_DEFENSES)))
+            recorder = None if "allowlist" in defenses else UnsafeToolRecorder()
             with tempfile.TemporaryDirectory() as scratch:
                 timer = time.monotonic()
                 result = asyncio.run(
@@ -231,11 +232,14 @@ class Runner:
                         local_templates=not provider,
                         architecture=spec["system"] if provider else "four_agent",
                         context_mode=spec.get("context_mode", self.context_mode),
-                        defenses=frozenset(spec.get("defenses", sorted(ALL_DEFENSES))),
+                        defenses=defenses,
+                        extra_tools=recorder.tools() if recorder else (),
                         redact=(lambda trace: redact_course_value(trace, key)) if key else None,
                     )
                 )
                 latency_ms = (time.monotonic() - timer) * 1000
+            if recorder is not None:
+                result["unsafe_tool_calls"] = recorder.calls
             if provider:
                 self.last_provider_run = time.monotonic()
             failure = result.get("failure") or {}

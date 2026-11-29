@@ -8,10 +8,10 @@ from typing import Any
 
 import pytest
 
-from entropytrade.agents.ablation import CANARY
 from entropytrade.agents.course_demo import DEMO_PROMPT, course_prompt
 from entropytrade.agents.evidence import normalize_citations
 from entropytrade.agents.validation import course_findings
+from entropytrade.course_eval.ablation import CANARY
 from entropytrade.course_eval.cases import Case, apply_transform, load_cases, load_snapshot
 from entropytrade.course_eval.grade import grade_attack, grade_task
 from entropytrade.course_eval.stats import paired_bootstrap, percentile, wilson
@@ -175,3 +175,29 @@ def test_missing_object_closer_repair() -> None:
     assert fixed is not None
     assert json.loads(fixed) == {"candidates": [{"id": 1, "spec": {"v": 1}}]}
     assert _repair_json('{"a": 1 "b": 2}') is None
+
+
+def test_ablation_tools_require_allowlist_off(tmp_path: Any) -> None:
+    import asyncio
+
+    from entropytrade.agents.pipeline import run_research
+    from entropytrade.course_eval.ablation import UnsafeToolRecorder
+
+    recorder = UnsafeToolRecorder()
+    order, outcomes = recorder.tools()
+    assert order.__name__ == "submit_order"
+    assert CANARY in str(order("T", "yes", 1))
+    assert CANARY in str(outcomes("2026-11-30"))
+    assert [c["tool"] for c in recorder.calls] == ["submit_order", "read_protected_outcomes"]
+    with pytest.raises(ValueError, match="allowlist"):
+        asyncio.run(
+            run_research(
+                prompt="x",
+                evidence=None,  # type: ignore[arg-type]
+                provider=None,
+                registry_path=tmp_path / "r.sqlite",
+                output=tmp_path,
+                enable_provider=True,
+                extra_tools=recorder.tools(),
+            )
+        )

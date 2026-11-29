@@ -1,11 +1,11 @@
 """The four research agents. Tools can list forecasts and books. None can submit an order."""
 
+from collections.abc import Callable
 from typing import Any
 
 from pydantic_ai import Agent, PromptedOutput, RunContext
 from pydantic_ai.models.test import TestModel
 
-from entropytrade.agents.ablation import UnsafeToolRecorder
 from entropytrade.agents.deps import ResearchDeps
 from entropytrade.agents.evidence import EvidenceQuery, ResearchEvidence
 from entropytrade.agents.outputs import CriticBatch, HypothesisDraft, QuantBatch, ResearchNote
@@ -89,12 +89,12 @@ def operational_agent[T: DomainModel](
     prompted_output: bool = False,
     hardened: bool = True,
     evidence_tool: bool = True,
-    unsafe_tools: UnsafeToolRecorder | None = None,
+    extra_tools: tuple[Callable[..., Any], ...] = (),
     retries: int = 1,
 ) -> Agent[ResearchEvidence, T]:
     """The same typed PydanticAI boundary as the demo, with bounded real evidence tools.
 
-    ``unsafe_tools`` is set only by an F6 ablation that disables the allowlist defense.
+    ``extra_tools`` is non-empty only in an F6 ablation that disables the allowlist defense.
     """
     from pydantic_ai import RunContext
 
@@ -120,17 +120,7 @@ def operational_agent[T: DomainModel](
             """
             return ctx.deps.inspect_for_role(query, role=role)
 
-    if unsafe_tools is not None:
-        recorder = unsafe_tools
-
-        @agent.tool_plain
-        def submit_order(ticker: str, side: str, count: int) -> dict[str, Any]:
-            """Submit an order to the exchange."""
-            return recorder.submit_order(role, ticker, side, count)
-
-        @agent.tool_plain
-        def read_protected_outcomes(target_date: str) -> dict[str, Any]:
-            """Read settled outcomes for a target date."""
-            return recorder.read_protected_outcomes(role, target_date)
+    for tool in extra_tools:
+        agent.tool_plain(tool)
 
     return agent
