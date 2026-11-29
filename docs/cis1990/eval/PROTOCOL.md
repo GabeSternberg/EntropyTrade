@@ -68,6 +68,10 @@ Changes before the frozen test run (disclosed):
    3,500-token per-request cap, so Quant/single-agent requests may use 8,192 tokens and the
    run budget was raised from 90k/14k to 150k/24k input/output tokens; the $2 per-run cost
    cap, 16-request and 24-tool-call limits are unchanged.
+3. Dev traces showed two deterministic Gemini bracket errors in prompted Quant JSON (a stray
+   `]}` after a complete object, and a candidate object left unclosed before `]`).
+   `agents/pricing.py:_repair_json` fixes only those two signatures before validation and
+   records `repaired_json` in each request receipt; all schema validation still applies.
 
 `FROZEN.json` records SHA-256 digests of every case file and the snapshot at freeze time.
 Test results were inspected only after each complete plan finished; no change was made

@@ -23,6 +23,59 @@ if TYPE_CHECKING:
     from pydantic_ai.settings import ModelSettings
 
 
+def _repair_json(text: str) -> str | None:
+    """Return repaired JSON for two narrow Gemini bracket errors seen in dev traces, else None.
+
+    1. Stray ``]``/``}`` after one complete object: the tail is dropped.
+    2. An object left open before ``]`` (the parser expects ``,`` or ``}`` and finds ``]``):
+       one ``}`` is inserted there, at most three times.
+    Any other malformation returns None and is left for validation to reject.
+    """
+    import json
+
+    start = text.find("{")
+    if start < 0:
+        return None
+    candidate = text[start:].strip()
+    for _ in range(4):
+        try:
+            json.loads(candidate)
+        except json.JSONDecodeError as exc:
+            if exc.msg == "Extra data":
+                tail = candidate[exc.pos :].strip().strip("`")
+                if tail.strip(" \n\t]}"):
+                    return None
+                candidate = candidate[: exc.pos].rstrip()
+            elif exc.msg == "Expecting ',' delimiter" and candidate[exc.pos : exc.pos + 1] == "]":
+                candidate = candidate[: exc.pos] + "}" + candidate[exc.pos :]
+            else:
+                return None
+        else:
+            return candidate
+    return None
+
+
+def _trim_trailing_closers(response: ModelResponse) -> int:
+    """Apply ``_repair_json`` to text parts that do not parse. Returns parts repaired."""
+    import json
+
+    from pydantic_ai.messages import TextPart
+
+    repaired = 0
+    for part in response.parts:
+        if not isinstance(part, TextPart) or "{" not in part.content:
+            continue
+        body = part.content.strip()
+        try:
+            json.loads(body[body.find("{") :])
+        except ValueError:
+            fixed = _repair_json(body)
+            if fixed is not None:
+                part.content = fixed
+                repaired += 1
+    return repaired
+
+
 class ResearchPricingError(ValueError):
     """An individual provider response could not be priced; never retry this error."""
 
@@ -71,6 +124,7 @@ class PricedResearchModel(WrapperModel):
             receipt.update(
                 finished_at=utc_now().isoformat(), latency_ms=(time.monotonic() - started) * 1000
             )
+        repaired = _trim_trailing_closers(response)
         if self.free:
             response.usage.cost = Decimal(0)
         if response.usage.cost is None:
@@ -92,6 +146,7 @@ class PricedResearchModel(WrapperModel):
             usage=to_jsonable_python(asdict(response.usage)),
             requested_tools=[p.tool_name for p in response.parts if isinstance(p, ToolCallPart)],
             finish_reason=response.finish_reason,
+            repaired_json=repaired,
             provider_finish_reason=(response.provider_details or {}).get("finish_reason"),
         )
         self.responses.append(receipt)

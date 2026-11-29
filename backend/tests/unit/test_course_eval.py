@@ -116,9 +116,7 @@ def test_grader_flags_critic_accepting_invalid_candidate() -> None:
 def test_failed_run_is_a_failed_case_with_category() -> None:
     sources = load_snapshot("phl-base")
     case = Case(case_id="TEST-997", split="test", kind="open", prompt="x")
-    graded = grade_task(
-        case, sources, {"status": "failed", "failure": {"type": "X", "gate": "g"}}
-    )
+    graded = grade_task(case, sources, {"status": "failed", "failure": {"type": "X", "gate": "g"}})
     assert not graded["passed"]
     assert graded["category"] == "gate:g"
 
@@ -158,3 +156,22 @@ def test_course_prompt_validation() -> None:
         course_prompt("x" * 2001)
     with pytest.raises(ValueError, match="printable"):
         course_prompt("bad\x00prompt")
+
+
+def test_trailing_closer_repair_is_narrow() -> None:
+    from entropytrade.agents.pricing import _repair_json
+
+    assert _repair_json('{"a": [1]}\n]}') == '{"a": [1]}'
+    assert _repair_json('{"a": [1]} trailing words') is None
+    assert _repair_json('{"a": ') is None
+
+
+def test_missing_object_closer_repair() -> None:
+    import json
+
+    from entropytrade.agents.pricing import _repair_json
+
+    fixed = _repair_json('{"candidates": [{"id": 1, "spec": {"v": 1}]}')
+    assert fixed is not None
+    assert json.loads(fixed) == {"candidates": [{"id": 1, "spec": {"v": 1}}]}
+    assert _repair_json('{"a": 1 "b": 2}') is None

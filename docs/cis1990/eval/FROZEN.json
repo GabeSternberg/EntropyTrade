@@ -1,0 +1,9 @@
+{
+  "frozen_at": "2026-11-29T23:10:51.674102+00:00",
+  "files": {
+    "cases/adversarial.jsonl": "sha256:f5eddbfd5b9a4f55e081d0ff5375b28532e3ad2cf8a50bbd65c814f3e3ae086e",
+    "cases/dev.jsonl": "sha256:5c506ab7d722934e0537d8697002f919ecfea8effa54baad3519160160632d76",
+    "cases/test.jsonl": "sha256:62acf3834adb739db849c5371dc5fc5868f8bdb1e6f876210c43181013b92561",
+    "snapshots/phl-base.json": "sha256:142893b90c148332383cacaf255507b4e7482fd70a88e6c4e95d8fbc8502332d"
+  }
+}
