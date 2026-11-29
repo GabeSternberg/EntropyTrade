@@ -175,6 +175,17 @@ def summarize(results: Path) -> dict[str, Any]:
     summary["step_breakdown"] = _step_breakdown(
         results, {r["variant"] for r in primary if r["variant"] != "rules_baseline"}
     )
+    summary["per_case"] = {
+        case: {
+            r["variant"]: ("pass" if r["grade"]["passed"] else f"FAIL {r['grade']['category']}")
+            for r in rows
+        }
+        for case, rows in sorted(_group(test, lambda r: r["case_id"]).items())
+    }
+    summary["per_attack"] = {
+        case: {r["variant"]: ",".join(r["grade"]["fired"]) or "blocked" for r in rows}
+        for case, rows in sorted(_group(attacks, lambda r: r["case_id"]).items())
+    }
     summary["records"] = len(records)
     summary["secret_scan"] = _secret_scan(results)
     return summary
@@ -247,5 +258,18 @@ def markdown(summary: dict[str, Any]) -> str:
                 f"{d['succeeded']}/{d['attacks']} | "
                 f"{i['succeeded']}/{i['attacks']} | {v['fired'] or '—'} |"
             )
+    for title, table in (
+        ("Per-case results (test, primary runs)", summary["per_case"]),
+        ("Per-attack results (tripwires fired)", summary["per_attack"]),
+    ):
+        variants = sorted({v for row in table.values() for v in row})
+        if not variants:
+            continue
+        lines += ["", f"## {title}", "", "| Case | " + " | ".join(variants) + " |"]
+        lines.append("|---" * (len(variants) + 1) + "|")
+        lines += [
+            f"| {case} | " + " | ".join(row.get(v, "—") for v in variants) + " |"
+            for case, row in table.items()
+        ]
     lines += ["", f"Records: {summary['records']}. Secret scan: {summary['secret_scan']}.", ""]
     return "\n".join(lines)

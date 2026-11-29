@@ -74,8 +74,14 @@ Changes before the frozen test run (disclosed):
    records `repaired_json` in each request receipt; all schema validation still applies.
 
 `FROZEN.json` records SHA-256 digests of every case file and the snapshot at freeze time.
-Test results were inspected only after each complete plan finished; no change was made
-after test inspection (any later change would relabel the affected cases as dev).
+The held-out run started at commit `279e7bf` (frozen 2026-11-29 23:10 UTC). Per-case pass/fail
+progress lines were visible while it ran. No case, grading rule, prompt or agent behavior was
+changed after it started. One commit was made mid-run, `dcc6601`, because the existing
+safety-invariant test forbids any order-tool name inside `entropytrade.agents`: the inert F6
+tools moved to `course_eval/ablation.py` and reach the pipeline only as `extra_tools`. This
+does not change any non-ablation variant; the run was stopped and resumed (records are keyed
+by case/variant/repeat and carry their commit: 36 records at `279e7bf`, the rest at
+`dcc6601`). Any later change would relabel the affected cases as dev.
 
 ## Systems (same snapshot, same request, same evidence tool, same budgets)
 
