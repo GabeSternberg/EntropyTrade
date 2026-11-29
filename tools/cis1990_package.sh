@@ -15,8 +15,12 @@ sha=$(git rev-parse HEAD)
 short=${sha:0:12}
 out=dist/cis1990
 mkdir -p "$out"
+mapfile -t top < <(git ls-tree --name-only HEAD | grep -vx data)
 git archive --format=zip --prefix="entropytrade-$short/" -o "$out/entropytrade-$short-source.zip" HEAD \
-  -- . ':(exclude)data/*' 'data/r2-demo'
+  -- "${top[@]}" data/r2-demo
+listing=$(unzip -l "$out/entropytrade-$short-source.zip")
+grep -q "data/r2-demo/features/" <<<"$listing" \
+  || { echo "data/r2-demo missing from archive" >&2; exit 3; }
 git log --stat > "$out/git-log-stat-$short.txt"
 {
   echo "commit $sha"
