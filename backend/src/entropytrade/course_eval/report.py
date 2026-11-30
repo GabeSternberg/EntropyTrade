@@ -49,6 +49,20 @@ def _variant_summary(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "output_tokens_mean": mean(r["usage"].get("output_tokens", 0) for r in rows),
         "requests_mean": mean(r["usage"].get("requests", 0) for r in rows),
         "rate_limit_retries": sum(len(r["attempts"]) - 1 for r in rows),
+        # Secondary analysis: share of runs passing each individual check (a failed run
+        # fails every check it did not reach). The primary metric remains all-checks pass.
+        "check_pass_rates": {
+            check: sum(
+                (r["grade"]["checks"].get(check) or {}).get("passed", False)
+                for r in rows
+                if check in r["grade"]["checks"] or r["status"] != "completed"
+            )
+            / max(
+                1,
+                sum(1 for r in rows if check in r["grade"]["checks"] or r["status"] != "completed"),
+            )
+            for check in sorted({c for r in rows for c in r["grade"]["checks"]})
+        },
     }
 
 
