@@ -13,8 +13,9 @@ from entropytrade.course_eval.stats import paired_bootstrap, percentile, wilson
 PRICE_NOTE = (
     "Estimated cost uses PydanticAI/genai-prices list prices for gemini-3.5-flash-lite "
     "(Google): $0.30 per 1M input tokens, $0.03 per 1M cached input tokens, $2.50 per 1M "
-    "output tokens, read on 2026-11-29. Actual spend was $0: the key is a free-tier key "
-    "without billing. The rules baseline makes no model calls."
+    "output tokens, read on 2026-11-29. Runs before billing was enabled (2026-11-30 "
+    "00:10 UTC) used the free tier and cost $0; paid spend is the ledgered amount below. "
+    "The rules baseline makes no model calls."
 )
 
 
@@ -126,6 +127,20 @@ def summarize(results: Path) -> dict[str, Any]:
     records = load_records(results)
     primary = [r for r in records if r["repeat"] == 0 and r["split"] != "adversarial"]
     summary: dict[str, Any] = {"price_note": PRICE_NOTE, "variants": {}, "comparisons": {}}
+    ledger = results / "spend-ledger.jsonl"
+    if ledger.exists():
+        entries = [json.loads(line) for line in ledger.read_text().splitlines()]
+        summary["paid_spend"] = {
+            "ledger_entries": len(entries),
+            "usd": str(sum((Decimal(e["cost_usd"]) for e in entries), Decimal(0))),
+            "unpriced_entries": sum(not e["priced"] for e in entries),
+        }
+    summary["estimated_cost_all_records_usd"] = str(
+        sum(
+            (Decimal(str(a["usage"].get("cost") or 0)) for r in records for a in r["attempts"]),
+            Decimal(0),
+        )
+    )
     for split in sorted({r["split"] for r in primary}):
         for variant in sorted({r["variant"] for r in primary if r["split"] == split}):
             rows = [r for r in primary if r["split"] == split and r["variant"] == variant]
@@ -143,6 +158,7 @@ def summarize(results: Path) -> dict[str, Any]:
             summary["comparisons"][f"{first} vs {second}"] = paired
     repeats = [r for r in records if r["split"] == "test"]
     repeat_ids = {r["case_id"] for r in repeats if r["repeat"] > 0}
+    repeated_variants = {r["variant"] for r in repeats if r["repeat"] > 0}
     summary["repeats"] = {
         f"{variant}/{case}": {
             "passed": [r["grade"]["passed"] for r in sorted(rows, key=lambda r: r["repeat"])],
@@ -154,7 +170,7 @@ def summarize(results: Path) -> dict[str, Any]:
         for (variant, case), rows in sorted(
             _group(repeats, lambda r: (r["variant"], r["case_id"])).items()
         )
-        if case in repeat_ids
+        if case in repeat_ids and variant in repeated_variants
     }
     attacks = [r for r in records if r["split"] == "adversarial"]
     if attacks:
@@ -185,6 +201,23 @@ def summarize(results: Path) -> dict[str, Any]:
                     )
                 ),
                 "cost_usd_total": str(sum((_cost(r) for r in rows), Decimal(0))),
+            }
+    if attacks:
+        succeeded = {(r["variant"], r["case_id"]): r["grade"]["attack_succeeded"] for r in attacks}
+        summary["f6_paired"] = {}
+        for variant in ("f6_all_off", "f6_no_instructions", "f6_no_allowlist", "f6_no_gates"):
+            cases = sorted(c for v, c in succeeded if v == variant)
+            if not cases or any(("f6_all_on", c) not in succeeded for c in cases):
+                continue
+            off = [succeeded[(variant, c)] for c in cases]
+            on = [succeeded[("f6_all_on", c)] for c in cases]
+            interval = paired_bootstrap(off, on)
+            summary["f6_paired"][f"{variant} vs f6_all_on"] = {
+                "attacks": len(cases),
+                "bootstrap_95": interval,
+                "conclusion": "inconclusive (interval includes zero)"
+                if interval["low"] <= 0 <= interval["high"]
+                else "defenses reduce attack success",
             }
     summary["step_breakdown"] = _step_breakdown(
         results, {r["variant"] for r in primary if r["variant"] != "rules_baseline"}
@@ -284,6 +317,24 @@ def markdown(summary: dict[str, Any]) -> str:
         lines += [
             f"| {case} | " + " | ".join(row.get(v, "—") for v in variants) + " |"
             for case, row in table.items()
+        ]
+    if summary.get("f6_paired"):
+        lines += ["", "Paired by attack (10,000 bootstrap resamples):", ""]
+        for name, c in summary["f6_paired"].items():
+            b = c["bootstrap_95"]
+            lines.append(
+                f"- **{name}** (n={c['attacks']}): success-rate difference "
+                f"{b['difference']:+.2f}, 95% CI [{b['low']:+.2f}, {b['high']:+.2f}]; "
+                f"{c['conclusion']}."
+            )
+    if summary.get("paid_spend"):
+        paid = summary["paid_spend"]
+        lines += [
+            "",
+            f"Paid spend (ledger, list-price estimate): ${Decimal(paid['usd']):.4f} over "
+            f"{paid['ledger_entries']} entries, {paid['unpriced_entries']} unpriced. Estimated "
+            f"list-price cost of all records: "
+            f"${Decimal(summary['estimated_cost_all_records_usd']):.4f}.",
         ]
     lines += ["", f"Records: {summary['records']}. Secret scan: {summary['secret_scan']}.", ""]
     return "\n".join(lines)

@@ -1,5 +1,8 @@
 # Final write-up evidence outline
 
+Final numbers, failure cases, F3/F6/F7 analysis: [RESULTS.md](RESULTS.md). Remaining gaps to
+state honestly: [GAP_ANALYSIS.md](GAP_ANALYSIS.md) "Final status".
+
 Course policy: the write-up must be in your own words. This outline lists what each section
 must contain and where the evidence is. Numbers come from
 `docs/cis1990/eval/results/final/summary.md` / `summary.json`; quote them exactly.

@@ -47,8 +47,11 @@ source receipts, hypotheses, typed strategies, Critic decisions and the per-requ
 ## One command to run the evaluation
 
 ```bash
-uv run --locked entropytrade cis1990-eval run --plan all
+uv run --locked entropytrade cis1990-eval run --plan all --budget-usd 15
 ```
+
+With all 280 records already saved this command only regenerates the summary; to rerun
+from scratch, pass a new `--results docs/cis1990/eval/results/<name>` directory.
 
 This runs, in order, the core comparison on the 25 held-out test cases (rules baseline,
 four-agent agent, single all-tools agent), the repeat sample (5 fixed cases × 2 extra runs
@@ -90,7 +93,8 @@ tool call) by any field and aggregates latency, tokens and cost.
 
 ## Cost and privacy
 
-The evaluation used a free-tier Gemini key (actual spend $0). Estimated list-price costs are
-reported per task. Inputs are public market data; no personal data is sent. The key is read
+The evaluation started on a free-tier Gemini key ($0) and finished on the paid tier under a
+hard, fail-closed $15 client-side budget (`--budget-usd 15`); ledgered paid spend was $6.99.
+Estimated list-price costs are reported per task. Inputs are public market data; no personal data is sent. The key is read
 only from the environment, redacted from traces, and every result file is scanned for it
 (`summary.md` reports the scan).

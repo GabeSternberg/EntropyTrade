@@ -80,8 +80,12 @@ changed after it started. One commit was made mid-run, `dcc6601`, because the ex
 safety-invariant test forbids any order-tool name inside `entropytrade.agents`: the inert F6
 tools moved to `course_eval/ablation.py` and reach the pipeline only as `extra_tools`. This
 does not change any non-ablation variant; the run was stopped and resumed (records are keyed
-by case/variant/repeat and carry their commit: 36 records at `279e7bf`, the rest at
-`dcc6601`). Any later change would relabel the affected cases as dev.
+by case/variant/repeat and carry their commit). Final accounting of the 280 records: 36 at
+`279e7bf`, 4 at `dcc6601`, 240 at `3a4734f`. `git diff 279e7bf dcc6601 --
+backend/src/entropytrade/agents` contains only the extra-tools plumbing above, and the agents
+package is identical between `dcc6601` and `3a4734f` (later commits changed only the
+evaluation runner order, report, packaging and spend budget). Any later change would relabel
+the affected cases as dev.
 
 Later mid-run events, none of which changed cases, grading, prompts or agent behavior:
 
@@ -100,6 +104,9 @@ Later mid-run events, none of which changed cases, grading, prompts or agent beh
   an unreadable ledger, an unpriced returned response, or an attempt costing more than the
   reserve. Costs are list-price estimates from provider-reported usage; the Google bill is
   authoritative. Free-tier runs before billing cost $0 and are not in the ledger.
+  Outcome: all 280 planned records completed; ledgered paid spend $6.99 (231 entries, 0
+  unpriced); no provider 429 retries after billing; every response reported model
+  `gemini-3.5-flash-lite`.
 
 ## Systems (same snapshot, same request, same evidence tool, same budgets)
 

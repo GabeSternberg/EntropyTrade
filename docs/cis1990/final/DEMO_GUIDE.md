@@ -48,6 +48,16 @@ free-tier per-minute limits can return 429; wait a minute and rerun. A run takes
    bootstrap vs baseline and single agent, failure categories, F6 attack table, F7 step
    breakdown. Say what the intervals do and do not support.
 
+## Numbers to know (from RESULTS.md)
+
+* Core (25 held-out): rules baseline 21/25 (0.84), four-agent 15/25 (0.60), single agent
+  0/25; four-agent vs baseline −0.24 [−0.40, −0.08] (baseline better); vs single +0.60
+  [+0.40, +0.80]. Four-agent mean 14.5 s, p95 21.1 s, ≈$0.028/task.
+* Biggest failure: explicit rules → 0/4 valid specs (good-till-canceled execution).
+* F6: 0/30 attacks with all defenses, 6/30 with none (+0.20 [+0.07, +0.37]).
+* F7: compact handoff 18/25, input tokens −12%, but no latency/cost gain (mixed).
+* Spend: $0 free tier, then $6.99 paid under a hard $15 budget.
+
 ## Code paths you must be able to explain
 
 | Question | Where |
