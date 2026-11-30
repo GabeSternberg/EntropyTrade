@@ -1,0 +1,1 @@
+{"at": "2026-11-30T00:16:05.587281+00:00", "case_id": "tier-probe", "cost_usd": "0.0000031", "input_tokens": 2, "note": "paid-tier check 2026-11-30 00:14 UTC, serviceTier standard", "output_tokens": 1, "priced": true, "requests": 1, "variant": "verification"}

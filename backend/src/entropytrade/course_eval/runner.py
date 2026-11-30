@@ -24,6 +24,7 @@ from entropytrade.agents.course_demo import DEMO_PROVIDER, redact_course_value
 from entropytrade.agents.evidence import EvidenceConfig, ResearchEvidence
 from entropytrade.agents.pipeline import ALL_DEFENSES, run_research
 from entropytrade.course_eval.ablation import UnsafeToolRecorder
+from entropytrade.course_eval.budget import SpendBudget
 from entropytrade.course_eval.cases import (
     EVAL_ROOT,
     Case,
@@ -72,6 +73,22 @@ def plan(name: str) -> list[tuple[str, str, int]]:
         # repeat sample, the F7 comparison, then F6 (all-on/all-off before single ablations).
         return plan("core") + plan("repeats") + plan("f7") + plan("f6")
     raise ValueError(f"unknown plan {name}")
+
+
+def _billable(result: dict[str, Any]) -> dict[str, Any]:
+    """Priced usage of responses that returned; rejected requests (e.g. 429) are not billed."""
+    from decimal import Decimal
+
+    returned = result.get("responses", [])
+    costs = [(r.get("usage") or {}).get("cost") for r in returned]
+    unpriced = any(c is None for c in costs) or result.get("pricing_status") == "unavailable"
+    return {
+        "requests": len(returned),
+        "rejected_requests": len(result.get("model_request_failures", [])),
+        "input_tokens": sum((r.get("usage") or {}).get("input_tokens", 0) for r in returned),
+        "output_tokens": sum((r.get("usage") or {}).get("output_tokens", 0) for r in returned),
+        "cost_usd": None if unpriced else str(sum((Decimal(str(c)) for c in costs), Decimal(0))),
+    }
 
 
 class QuotaExhaustedError(RuntimeError):
@@ -152,7 +169,9 @@ class Runner:
         min_interval: float = 20.0,
         emit: Callable[[str], None] = print,
         context_mode: str = FINAL_CONTEXT_MODE,
+        budget: SpendBudget | None = None,
     ) -> None:
+        self.budget = budget
         self.results = results
         self.repo = repo
         self.min_interval = min_interval
@@ -208,6 +227,8 @@ class Runner:
         attempts: list[dict[str, Any]] = []
         key = os.environ.get("GEMINI_API_KEY", "")
         while True:
+            if provider and self.budget is not None:
+                self.budget.check()
             if provider:
                 wait = self.min_interval - (time.monotonic() - self.last_provider_run)
                 if wait > 0:
@@ -254,6 +275,17 @@ class Runner:
                     "usage": result["usage"],
                 }
             )
+            if provider and self.budget is not None:
+                self.budget.record(
+                    {
+                        "case_id": case.case_id,
+                        "variant": variant,
+                        "repeat": repeat,
+                        "attempt": len(attempts),
+                        "run_id": result["run_id"],
+                        **_billable(result),
+                    }
+                )
             if failure.get("http_status") != 429:
                 break
             quota = str(failure.get("quota_id") or "")

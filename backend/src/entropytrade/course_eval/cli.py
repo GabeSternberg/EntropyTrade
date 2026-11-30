@@ -60,12 +60,25 @@ def main(args: argparse.Namespace) -> int:
     if args.action == "traces":
         return _traces(results, args.where, args.group_by)
     if args.action == "run":
-        runner = Runner(results, repo=Path.cwd(), min_interval=args.min_interval)
+        from decimal import Decimal
+
+        from entropytrade.course_eval.budget import BudgetError, SpendBudget
+
+        budget = None
+        if args.budget_usd is not None:
+            budget = SpendBudget(
+                args.budget_ledger or results / "spend-ledger.jsonl", Decimal(args.budget_usd)
+            )
+            print(f"Spend budget ${budget.limit}; already recorded ${budget.spent()}")
+        runner = Runner(results, repo=Path.cwd(), min_interval=args.min_interval, budget=budget)
         try:
             runner.run_plan(args.plan, limit=args.limit)
         except QuotaExhaustedError as exc:
             print(f"Daily provider quota exhausted ({exc}). Re-run the same command to resume.")
             return 3
+        except BudgetError as exc:
+            print(f"Stopped by the spend budget: {exc}. Completed records are kept.")
+            return 4
     summary = summarize(results)
     (results / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n")
     (results / "summary.md").write_text(markdown(summary))

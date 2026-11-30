@@ -115,6 +115,10 @@ def _parser() -> argparse.ArgumentParser:
         "--where", action="append", default=[], help="traces filter field=value"
     )
     course_eval.add_argument("--group-by", default="kind,step", help="traces grouping fields")
+    course_eval.add_argument(
+        "--budget-usd", help="hard client-side spend limit for provider runs (fails closed)"
+    )
+    course_eval.add_argument("--budget-ledger", type=Path, help="spend ledger (JSON lines)")
     integrated = commands.add_parser(
         "research-and-test", help="prompt to deterministic protected strategy experiments"
     )

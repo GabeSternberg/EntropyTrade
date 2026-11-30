@@ -201,3 +201,25 @@ def test_ablation_tools_require_allowlist_off(tmp_path: Any) -> None:
                 extra_tools=recorder.tools(),
             )
         )
+
+
+def test_spend_budget_fails_closed(tmp_path: Any) -> None:
+    from decimal import Decimal
+
+    from entropytrade.course_eval.budget import RESERVE_PER_ATTEMPT, BudgetError, SpendBudget
+
+    budget = SpendBudget(tmp_path / "ledger.jsonl", Decimal("1.00"))
+    assert budget.check() == 0
+    for _ in range(4):
+        budget.record({"requests": 3, "cost_usd": "0.20"})
+    assert budget.spent() == Decimal("0.80")
+    with pytest.raises(BudgetError, match="would exceed"):
+        budget.check()
+    with pytest.raises(BudgetError, match="without a price"):
+        SpendBudget(tmp_path / "b.jsonl", Decimal(5)).record({"requests": 1, "cost_usd": None})
+    over = SpendBudget(tmp_path / "c.jsonl", Decimal(5))
+    with pytest.raises(BudgetError, match="reserve"):
+        over.record({"requests": 1, "cost_usd": str(RESERVE_PER_ATTEMPT + 1)})
+    (tmp_path / "d.jsonl").write_text("not json\n")
+    with pytest.raises(BudgetError, match="cannot be read"):
+        SpendBudget(tmp_path / "d.jsonl", Decimal(5)).check()

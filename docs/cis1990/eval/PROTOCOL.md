@@ -83,6 +83,24 @@ does not change any non-ablation variant; the run was stopped and resumed (recor
 by case/variant/repeat and carry their commit: 36 records at `279e7bf`, the rest at
 `dcc6601`). Any later change would relabel the affected cases as dev.
 
+Later mid-run events, none of which changed cases, grading, prompts or agent behavior:
+
+* 2026-11-29 23:30 UTC: the key's free-tier **daily** request quota
+  (`GenerateRequestsPerDayPerProjectPerModel-FreeTier`) stopped the run after 40 records.
+  Later commits only reordered the remaining plans by rubric weight (core → repeats → F7 →
+  F6), added per-case report tables, fixed the packaging script and added the spend budget.
+* 2026-11-30 ≈00:10 UTC: billing was enabled on the key's project. Verification: a request at
+  00:14 UTC succeeded although the free-tier daily quota had been exhausted and resets only
+  at 08:00 UTC (response `serviceTier: standard`). The project's rate-limit table could not be
+  read with an API key. The model identifier is unchanged (`gemini-3.5-flash-lite`; every
+  record lists the returned `models`). Records started after this point ran on the paid tier.
+* A hard client-side budget of **$15** for paid evaluation spend
+  (`course_eval/budget.py`, ledger `results/final/spend-ledger.jsonl`) checks before every
+  attempt that recorded spend plus a $0.25 worst-case reserve stays within $15, and stops on
+  an unreadable ledger, an unpriced returned response, or an attempt costing more than the
+  reserve. Costs are list-price estimates from provider-reported usage; the Google bill is
+  authoritative. Free-tier runs before billing cost $0 and are not in the ledger.
+
 ## Systems (same snapshot, same request, same evidence tool, same budgets)
 
 | Variant | Description |
